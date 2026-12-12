@@ -1,0 +1,216 @@
+# SolidTipid Implementation Plan
+
+**Project:** Local-first expense recorder with sale-savings tracking  
+**Status:** Approved final simplified implementation  
+**Currency:** PHP (₱)  
+**Stack:** TypeScript, React, Vite, Dexie, IndexedDB, PWA
+
+---
+
+## 1. Project Objective
+
+Record everyday expenses and see money saved when items are bought on sale. Two areas only:
+
+1. **Home** — monthly spending, sale savings, read-only recent sale purchases.
+2. **Records** — searchable history with add/edit/delete.
+
+Financial correctness over visual complexity. One source of truth: a single list of expense records.
+
+### Core principles
+
+- Strictly expense-only. No income, balance, accounts, transfers, bills, or savings/bills screens.
+- Every record has a user-entered description.
+- No hardcoded categories. Categories are created, renamed, and deleted by the user.
+- Saved money comes only from discounted purchases (`original price − purchase price`).
+- Local-only: no backend, no cloud sync, no auth.
+- Mobile-first. Light theme only.
+
+---
+
+## 2. Technology Stack
+
+| Component | Technology |
+|---|---|
+| Language | TypeScript (strict) |
+| Frontend | React |
+| Build | Vite |
+| Styling | One CSS token file + two stylesheets; no UI framework |
+| Storage | IndexedDB via Dexie |
+| PWA | vite-plugin-pwa |
+| Tests | Vitest, React Testing Library |
+
+No state library, charting library, CSS framework, analytics, or large dependency set.
+
+---
+
+## 3. Architecture
+
+Layers: presentation (screens + canonical components), application logic (validation, financial functions), data access (Dexie repositories), domain (types + calculations).
+
+Financial calculations live outside React in `src/domain/finance.ts`. UI displays results; no component calculates totals independently.
+
+---
+
+## 4. Data Model
+
+Amounts are integer centavos. ₱1,250.50 = `125050`.
+
+### 4.1 Categories
+
+Fields: `id`, `name`, `createdAt`, `updatedAt`.
+
+No defaults. Deleting a category keeps its name on historical records via `categoryName`.
+
+### 4.2 Expenses
+
+Fields: `id`, `description`, `amount` (centavos), `categoryId?`, `categoryName?`, `date`, `createdAt`, `updatedAt`, `deletedAt?`.
+
+Description is required. Records are soft-deleted.
+
+### 4.3 Purchase details
+
+Extends an expense record: `transactionId`, `originalPrice`, `purchasePrice`, `store?`.
+
+Rules: `originalPrice > 0`, `0 ≤ purchasePrice ≤ originalPrice`, `purchasePrice === expense.amount`. Exactly one expense per discounted purchase. Discounts are never income.
+
+---
+
+## 5. Financial Calculation Rules
+
+- `totalExpenses`: sum active expense amounts in period.
+- `purchaseSavings`: sum valid `originalPrice − purchasePrice` linked to active expenses; skip mismatched or deleted records.
+- `monthSummary`: `{ spent, saved }` for the current calendar month.
+- `total saved from sales`: all active valid purchase discounts.
+- All formatting uses `Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })` and `Intl.DateTimeFormat('en-PH', ...)`.
+
+---
+
+## 6. Navigation & Screens
+
+Two text-only nav destinations: **Home**, **Records**.
+
+**Home** — month caption, "Spent this month", "Saved this month", "Total saved from sales", read-only "Recent sale savings" list, record button. Home sale rows are not editable.
+
+**Records** — search by description, category filter (both URL-synced), history list, add/edit/delete. Editing happens here only.
+
+Record form: description, amount, category (with inline "+ New category"), date, "Bought on sale" toggle + original price. Save/cancel/delete.
+
+**Settings** — header button opening one sheet: Manage categories, Backup & restore (export, merge/replace import), Clear data (two-step confirm). Not a nav tab.
+
+---
+
+## 7. UI Design System & Standards
+
+### Direction: Warm Utility
+
+Soft, light, rounded, tactile but restrained. Task-focused expense recorder, not a dashboard or marketing site. Warm ivory surfaces, terracotta accent, sage for savings, gentle borders and subtle shadows, no decoration without purpose.
+
+### Consistency law (strict)
+
+One canonical component per element type. Reuse the same button, input, select, list row, sheet, toast, metric, and empty-state everywhere. Never invent one-off variants or alternate versions of an element. If a new state is needed, extend the canonical component.
+
+### Tokens (single source: `src/styles/tokens.css`)
+
+| Token | Value / role |
+|---|---|
+| `--bg` | `#f7f3ee` warm ivory app background |
+| `--surface` | `#fffdfa` panels |
+| `--surface-soft` | `#fbf6f0` inset areas / active nav |
+| `--text` | `#322c27` primary text |
+| `--muted` | `#8a7f74` captions |
+| `--line` | `#e8ddd0` borders / dividers |
+| `--accent` | `#c2684f` primary actions / links |
+| `--accent-hover` | `#a9553f` hover |
+| `--saved` | `#5f8a6a` positive savings |
+| `--expense` | `#b3543d` errors / negative amounts |
+| `--focus` | `#c2684f` focus ring |
+| `--radius` / `--radius-lg` / `--radius-pill` | `12px` / `18px` / `999px` |
+| `--shadow` | `0 6px 18px rgb(90 65 40 / .07)` |
+| `--font` | `"Aptos", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif` |
+| Type scale | `13 / 15 / 16 / 18 / 22px` via `--fs-caption`, `--fs-body`, `--fs-strong`, `--fs-h2/--fs-brand`, `--fs-h1` |
+
+Light theme only; `color-scheme: light`. Theme color and PWA manifest use `#f7f3ee`.
+
+### Component inventory
+
+`Button` (primary/text, loading), `Input`, `Select`, `Choice` (segmented, used only for backup mode), `Sheet` (modal), `Toast`, `List`/`ListRow`, `Amount`, `EmptyState`, `Loading`. Metric rows, nav pills, and text links are canonical CSS patterns.
+
+### Web Interface Guidelines acceptance criteria
+
+- Semantic HTML; every input has a visible label; buttons have accessible names.
+- Visible `:focus-visible` ring; 44px minimum touch targets.
+- `skip-link` to main; nav uses `aria-current="page"`.
+- Errors announced with `role="alert"`; validation focuses first invalid field.
+- `prefers-reduced-motion` respected; transitions are short and purposeful.
+- No horizontal overflow; safe-area insets on coarse pointers.
+- Locale-correct currency/date formatting; numeric amounts use tabular figures.
+- Text links are not used as fake buttons.
+
+### Banned anti-patterns
+
+Gradients, glassmorphism, decorative blobs, card-in-card, badge/icon spam, arbitrary accents, animation-as-demo, dark theme, transfer/account concepts, hardcoded categories.
+
+---
+
+## 8. Storage & Migration
+
+IndexedDB via Dexie. Schema v3: `categories` (`id, name`), `transactions` (`id, date, categoryId`), `purchaseDetails` (`transactionId`). Tables `bills` and `billPayments` are dropped.
+
+Migration from earlier versions:
+
+- v2 removed accounts and transfers, cleared hardcoded categories, populated `categoryName`.
+- v3 deletes non-expense records and any record categorized as `Bills` (bill-linked records), removes `type`, and derives `description` from `categoryName` (fallback `"Expense"`).
+- Backup/import format is `version: 3` with categories, transactions, purchaseDetails; merge or replace mode.
+
+---
+
+## 9. Security, Validation & Accessibility
+
+- All input validated in application logic before writes; amount must be a positive integer in centavos.
+- IDs generated with `crypto.randomUUID()`.
+- Multi-record writes wrapped in Dexie transactions.
+- No remote calls, no analytics, no third-party scripts.
+- Keyboard navigation and screen-reader labels required for all controls.
+
+---
+
+## 10. Performance & Offline
+
+- PWA with auto-update and cached shell/icons.
+- `useLiveQuery` for reactive reads; no polling.
+- No images in the UI; tiny SVG/PNG icons only.
+- Build output stays small; dependencies limited to those in Section 2.
+
+---
+
+## 11. Testing Strategy
+
+- Unit tests for `src/domain/finance.ts`: expense totals, deleted/out-of-period exclusion, purchase validation, savings matching, month summary.
+- `npm run build` runs `tsc --noEmit && vite build`.
+- `npm test` runs Vitest once.
+- Manual browser QA covers category creation, record with description, sale savings math, edit/delete, search/filter, backup export/import, nav, focus states, and empty states.
+
+---
+
+## 12. Implementation Phases
+
+1. Domain types and financial functions.
+2. Dexie schema, v3 migration, repositories, backup/import.
+3. Canonical UI components and Warm Utility tokens/styles.
+4. Home and Records screens; remove Savings/Bills.
+5. Record form with description and sale toggle.
+6. Settings sheet: categories, backup/restore, clear data.
+7. Tests, build, browser QA, docs alignment.
+
+---
+
+## 13. QA Checklist
+
+- [ ] No Bills, Savings, income, balance, accounts, or transfers anywhere.
+- [ ] Record requires description; amount in centavos; date defaults to today.
+- [ ] Discounted purchase produces one expense and correct `saved` value.
+- [ ] Deleted categories keep historical `categoryName`.
+- [ ] v3 migration deletes bill-linked and non-expense records.
+- [ ] Two nav tabs only; footer backup; PWA icons/theme warm.
+- [ ] Reused components only, no one-off element variants.
+- [ ] Build and tests pass; console clean; QA IndexedDB cleared.

@@ -1,0 +1,57 @@
+@import "./tokens.css";
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: var(--fs-body); font-weight: var(--fw-regular); line-height: var(--lh); -webkit-tap-highlight-color: transparent; overflow: hidden; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: var(--fs-h1); font-weight: var(--fw-bold); letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: var(--fs-h2); font-weight: var(--fw-medium); text-wrap: balance; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+
+.skip-link { position: absolute; left: 12px; top: -100px; z-index: 50; background: var(--surface); border: 1px solid var(--accent); padding: 8px 12px; border-radius: var(--radius); }
+.skip-link:focus { top: 8px; }
+
+#root { height: 100dvh; display: flex; flex-direction: column; }
+
+.app-header { flex: 0 0 auto; max-width: 640px; margin: 0 auto; width: 100%; padding: 22px var(--space) 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: grid; gap: 2px; }
+.brand strong { font-size: var(--fs-brand); font-weight: var(--fw-bold); letter-spacing: -0.02em; }
+.brand .caption { line-height: 1.2; }
+
+.app { flex: 1 1 auto; min-height: 0; max-width: 640px; margin: 0 auto; width: 100%; padding: 18px var(--space) 0; display: flex; flex-direction: column; overflow: hidden; }
+@media (pointer: coarse) { .app { padding-top: max(18px, env(safe-area-inset-top)); padding-left: max(var(--space), env(safe-area-inset-left)); padding-right: max(var(--space), env(safe-area-inset-right)); } }
+.page-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.page-head h1 { scroll-margin-top: 16px; }
+.section { flex: 0 0 auto; margin-top: 26px; }
+.section--scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.section h2 { margin-bottom: 10px; padding-left: 2px; }
+.stack { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
+.surface { flex: 0 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: grid; gap: 10px; }
+.surface--filters { gap: 14px; }
+.caption { color: var(--muted); font-size: var(--fs-caption); }
+.error { color: var(--expense); font-size: var(--fs-caption); }
+.positive, .saved { color: var(--saved); }
+.negative { color: var(--expense); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tabular { font-variant-numeric: tabular-nums; }
+.metric { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.metric:last-child { border-bottom: 0; }
+.metric .tabular { font-size: var(--fs-strong); font-weight: var(--fw-medium); }
+.metric--total .tabular { font-size: var(--fs-h2); font-weight: var(--fw-bold); }
+.metric--total .caption { font-weight: var(--fw-medium); }
+
+.nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px var(--space) calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(90 65 40 / 0.05); }
+.nav a { display: block; padding: 12px; text-align: center; text-decoration: none; color: var(--muted); border-radius: var(--radius-pill); font-weight: var(--fw-medium); }
+.nav a[aria-current="page"] { color: var(--accent); background: var(--surface-soft); }
+
+@media (max-height: 560px) {
+  .app-header { padding: 14px var(--space) 0; }
+  .app { padding: 12px var(--space) 0; }
+  .page-head { margin-bottom: 14px; }
+  .section { margin-top: 18px; }
+  .surface { padding: 14px; }
+  .stack { gap: 14px; }
+}
