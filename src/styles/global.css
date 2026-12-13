@@ -39,7 +39,7 @@ button { cursor: pointer; touch-action: manipulation; border: 0; background: non
 .summary { position: relative; }
 .sync-status { margin-top: 8px; font-size: var(--fs-caption); color: var(--muted); line-height: 1.5; }
 .sync-control { display: flex; align-items: center; gap: 6px; }
-.sync-control .btn--text { height: auto; min-height: 0; padding: 4px 8px; display: flex; align-items: center; justify-content: center; }
+.sync-control .btn--text { height: 20px; min-height: 0; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-caption); line-height: 1; }
 
 .nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px var(--space) calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(90 65 40 / 0.05); }
 .nav a, .nav button { display: block; width: 100%; padding: 12px; text-align: center; text-decoration: none; color: var(--muted); border-radius: var(--radius-pill); font-weight: var(--fw-medium); transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
