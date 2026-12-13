@@ -28,6 +28,7 @@ export default function App() {
   const [mode, setMode] = useState<'merge' | 'replace'>('merge')
   const [confirmClear, setConfirmClear] = useState(false)
   const [error, setError] = useState('')
+  const [syncing, setSyncing] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const data = useData()
   const dataSignature = useMemo(() => {
@@ -37,7 +38,6 @@ export default function App() {
     return [key(data.categories, item => item.id), key(data.records, item => item.id), key(data.purchaseDetails, item => item.transactionId)].join('|')
   }, [data])
   const lastSignature = useRef('')
-  const syncing = useRef(false)
 
   useEffect(() => {
     void syncNow().catch(() => {})
@@ -47,13 +47,10 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!dataSignature || syncing.current || dataSignature === lastSignature.current) return
-    const id = setTimeout(() => {
-      if (syncing.current || dataSignature === lastSignature.current) return
-      syncing.current = true
-      void syncNow().then(() => { lastSignature.current = dataSignature }).catch(() => {}).finally(() => { syncing.current = false })
-    }, 1200)
-    return () => clearTimeout(id)
+    if (!dataSignature || syncing || dataSignature === lastSignature.current) return
+    lastSignature.current = dataSignature
+    setSyncing(true)
+    void syncNow().then(() => setSyncing(false)).catch(() => setSyncing(false))
   }, [dataSignature])
 
   useEffect(() => {
@@ -97,7 +94,7 @@ export default function App() {
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <main id="main" className="app" tabIndex={-1}>
-      {tab === 'home' && <Home notify={notify} />}
+      {tab === 'home' && <Home notify={notify} syncing={syncing} />}
       {tab === 'records' && <Records notify={notify} />}
       {tab === 'settings' && <Settings onSync={openSync} onCategories={openCategories} onBackup={openBackup} onClear={openClear} />}
     </main>
@@ -105,7 +102,7 @@ export default function App() {
       {tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}
     </nav>
     <Toast message={toast} />
-    <SyncSheet open={panel === 'sync'} onClose={closeAll} notify={notify} />
+    <SyncSheet open={panel === 'sync'} onClose={closeAll} notify={notify} syncing={syncing} />
     <CategoryManager open={panel === 'categories'} onClose={closeAll} notify={notify} />
     <Sheet open={panel === 'backup'} onClose={closeAll} title="Backup & restore">
       <div className="form">

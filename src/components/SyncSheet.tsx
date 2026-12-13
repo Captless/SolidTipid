@@ -5,7 +5,7 @@ import { Button, Input, Sheet } from './ui'
 
 type Busy = 'create' | 'join' | 'sync' | 'disconnect' | 'copy' | null
 
-export function SyncSheet({ open, onClose, notify }: { open: boolean; onClose: () => void; notify: (message: string) => void }) {
+export function SyncSheet({ open, onClose, notify, syncing }: { open: boolean; onClose: () => void; notify: (message: string) => void; syncing: boolean }) {
   const [config, setConfig] = useState<{ code: string; deviceCount?: number; lastSyncAt?: number } | null>(null)
   const [entered, setEntered] = useState('')
   const [busy, setBusy] = useState<Busy>(null)
@@ -59,7 +59,7 @@ export function SyncSheet({ open, onClose, notify }: { open: boolean; onClose: (
     })
   }
 
-  const syncStatus = config ? (config.lastSyncAt ? 'in sync' : 'not synced') : 'sync off'
+  const syncStatus = syncing ? 'syncing…' : config ? (config.lastSyncAt ? 'synced' : 'not synced') : 'sync off'
 
   return <Sheet open={open} onClose={onClose} title="Device sync">
     <div className="form">
