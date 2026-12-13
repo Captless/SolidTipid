@@ -49,8 +49,8 @@ export function List({ children, empty }: { children: ReactNode; empty: string }
   return Children.count(children) > 0 ? <ul className="list">{children}</ul> : <p className="empty">{empty}</p>
 }
 
-export function ListSection({ title, empty, children }: { title: string; empty: string; children: ReactNode }) {
-  return <section className="list-section"><h2>{title}</h2><List empty={empty}>{children}</List></section>
+export function ListSection({ title, caption, empty, children }: { title: string; caption?: string; empty: string; children: ReactNode }) {
+  return <section className="list-section"><div className="list-heading"><h2>{title}</h2>{caption && <p className="caption">{caption}</p>}</div><List empty={empty}>{children}</List></section>
 }
 
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {

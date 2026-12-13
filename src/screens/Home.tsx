@@ -22,12 +22,17 @@ export function Home({ notify }: { notify: (m: string) => void }) {
   return <>
     <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><Button onClick={() => setAdding(true)}>+ Record</Button></div>
     <div className="stack">
-      <section className="surface">
-        <div className="metric"><span className="caption">Spent this month</span><Amount value={month.spent} /></div>
-        <div className="metric"><span className="caption">Saved this month</span><Amount value={month.saved} signed /></div>
-        <div className="metric metric--total"><span className="caption">Total saved from sales</span><Amount value={totalSaved} signed /></div>
+      <section className="surface summary">
+        <div className="summary-primary">
+          <p className="caption">Spent this month</p>
+          <Amount value={month.spent} />
+        </div>
+        <div className="summary-secondary">
+          <p className="caption">Saved this month</p>
+          <Amount value={month.saved} signed />
+        </div>
       </section>
-      <ListSection title="Recent sale savings" empty="No sale purchases yet.">
+      <ListSection title="Recent sale savings" caption={`${formatMoney(totalSaved)} saved in total`} empty="No sale purchases yet.">
         {sales.map(({ d, r }) => <ListRow key={d.transactionId} primary={r!.description} secondary={`${formatDate(r!.date)} · paid ${formatMoney(d.purchasePrice)} from ${formatMoney(d.originalPrice)}`} amount={<Amount value={d.originalPrice - d.purchasePrice} signed />} />)}
       </ListSection>
     </div>
