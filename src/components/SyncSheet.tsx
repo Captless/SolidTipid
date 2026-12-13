@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getSyncConfig } from '../data/repository'
-import { formatRelativeTime } from '../domain/time'
 import { createSyncCode, attemptSync, disconnectSync, joinSync } from '../sync/client'
 import { Button, Input, Sheet } from './ui'
 
@@ -35,12 +34,14 @@ export function SyncSheet({ open, onClose, notify }: { open: boolean; onClose: (
   const doJoin = () => run('join', async () => {
     await joinSync(entered)
     const result = await attemptSync()
-    notify(result ? `Synced ${result.deviceCount} device${result.deviceCount === 1 ? '' : 's'}…` : 'Sync code connected…')
+    const suffix = result && result.deviceCount === 1 ? '' : 's'
+    notify(result ? `Synced ${result.deviceCount} device${suffix}…` : 'Sync code connected…')
   })
 
   const doSync = () => run('sync', async () => {
     const result = await attemptSync()
-    notify(result ? `Synced ${result.deviceCount} device${result.deviceCount === 1 ? '' : 's'}…` : 'Sync is not set up…')
+    const suffix = result && result.deviceCount === 1 ? '' : 's'
+    notify(result ? `Synced ${result.deviceCount} device${suffix}…` : 'Sync is not set up…')
   })
 
   const doCopy = () => run('copy', async () => {
@@ -57,6 +58,8 @@ export function SyncSheet({ open, onClose, notify }: { open: boolean; onClose: (
       notify('Sync disconnected…')
     })
   }
+
+  const syncStatus = config ? (config.lastSyncAt ? 'in sync' : 'not synced') : 'sync off'
 
   return <Sheet open={open} onClose={onClose} title="Device sync">
     <div className="form">
@@ -77,8 +80,10 @@ export function SyncSheet({ open, onClose, notify }: { open: boolean; onClose: (
           <p className="settings-lead">Use this code on your other devices. Keep it private.</p>
           <div className="settings-block">
             <div className="sync-code-row"><p className="sync-code">{config.code}</p><Button variant="text" loading={busy === 'copy'} onClick={doCopy}>Copy</Button></div>
-            <div className="settings-actions"><Button loading={busy === 'sync'} onClick={doSync}>Sync now</Button></div>
-            <p className="caption">{formatRelativeTime(config.lastSyncAt, config.deviceCount)}</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: 8 }}>
+              <div className="settings-actions"><Button loading={busy === 'sync'} onClick={doSync}>Sync now</Button></div>
+              <p className="sync-status">{syncStatus}</p>
+            </div>
           </div>
           <div className="settings-block">
             <p className="settings-lead">Local data stays on this device.</p>

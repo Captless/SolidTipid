@@ -36,6 +36,8 @@ button { cursor: pointer; touch-action: manipulation; border: 0; background: non
 .summary-primary .tabular { color: var(--text); font-size: var(--fs-hero); font-weight: var(--fw-bold); letter-spacing: -0.03em; line-height: 1.1; }
 .summary-secondary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .summary-secondary .tabular { font-size: var(--fs-strong); font-weight: var(--fw-medium); }
+.summary { position: relative; }
+.sync-status { margin-top: 8px; font-size: var(--fs-caption); color: var(--muted); }
 
 .nav { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px var(--space) calc(10px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgb(90 65 40 / 0.05); }
 .nav a, .nav button { display: block; width: 100%; padding: 12px; text-align: center; text-decoration: none; color: var(--muted); border-radius: var(--radius-pill); font-weight: var(--fw-medium); transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), transform var(--dur-fast) var(--ease-out); }

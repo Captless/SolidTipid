@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData } from '../data/useData'
 import { monthSummary, purchaseSavings } from '../domain/finance'
 import { formatDate, formatMonth, formatMoney } from '../domain/money'
-import { formatRelativeTime } from '../domain/time'
+import { syncNow } from '../sync/client'
 import { Amount, Button, ListRow, ListSection } from '../components/ui'
 import { RecordForm } from '../components/RecordForm'
 import { Loading } from './common'
@@ -10,6 +10,7 @@ import { Loading } from './common'
 export function Home({ notify }: { notify: (m: string) => void }) {
   const data = useData()
   const [adding, setAdding] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   if (!data) return <Loading />
   const { records, purchaseDetails, categories, sync } = data
   const month = monthSummary(records, purchaseDetails, Date.now())
@@ -20,10 +21,15 @@ export function Home({ notify }: { notify: (m: string) => void }) {
     .sort((a, b) => b.r!.date - a.r!.date || b.r!.createdAt - a.r!.createdAt)
     .slice(0, 5)
 
-  const syncLabel = sync ? formatRelativeTime(sync.lastSyncAt, sync.deviceCount) : 'Sync off'
+  const syncStatus = sync ? (sync.lastSyncAt ? 'in sync' : 'not synced') : 'sync off'
+
+  const handleResync = async () => {
+    setSyncing(true)
+    try { await syncNow() } finally { setSyncing(false) }
+  }
 
   return <>
-    <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><Button onClick={() => setAdding(true)}>+ Record</Button></div>
+    <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><Button variant="text" onClick={handleResync} disabled={syncing} aria-label={syncing ? 'Syncing…' : 'Resync'}>⟳</Button></div>
     <div className="stack">
       <section className="surface summary">
         <div className="summary-primary">
@@ -34,8 +40,8 @@ export function Home({ notify }: { notify: (m: string) => void }) {
           <p className="caption">Saved this month</p>
           <Amount value={month.saved} signed />
         </div>
+        <p className="sync-status">{syncStatus}</p>
       </section>
-      <p className="caption" style={{ marginTop: 8 }}>{syncLabel}</p>
       <ListSection title="Recent sale savings" caption={`${formatMoney(totalSaved)} saved in total`} empty="No sale purchases yet.">
         {sales.map(({ d, r }) => <ListRow key={d.transactionId} primary={r!.description} secondary={`${formatDate(r!.date)} · paid ${formatMoney(d.purchasePrice)} from ${formatMoney(d.originalPrice)}`} amount={<Amount value={d.originalPrice - d.purchasePrice} signed />} />)}
       </ListSection>
