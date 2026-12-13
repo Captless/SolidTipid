@@ -14,14 +14,35 @@ let inFlight: Promise<SyncResult | null> | null = null
 
 const newDeviceId = () => crypto.randomUUID().replace(/-/g, '')
 
+async function readSyncJson<T>(response: Response): Promise<T> {
+  const type = response.headers.get('content-type') ?? ''
+  if (!type.toLowerCase().includes('application/json')) {
+    throw new Error('Sync server is not available. Check the Cloudflare deployment.')
+  }
+  let data: unknown
+  try { data = JSON.parse(await response.text()) }
+  catch { throw new Error('Sync server returned an unexpected response.') }
+  if (!response.ok) {
+    const message = data && typeof data === 'object' && 'error' in data ? String((data as { error?: unknown }).error ?? '') : ''
+    throw new Error(message || 'Sync service unavailable…')
+  }
+  return data as T
+}
+
 export async function createSyncCode(): Promise<string> {
   const code = generateSyncCode()
   await setSyncConfig({ code, deviceId: newDeviceId(), createdAt: Date.now() })
   return code
 }
 
+export async function attemptSync(): Promise<SyncResult | null> {
+  const config = await getSyncConfig()
+  if (!config) return null
+  return syncNow()
+}
+
 export async function joinSync(input: string): Promise<string> {
-  if (!isValidSyncCode(input)) throw new Error('Enter a valid 24-character sync code…')
+  if (!isValidSyncCode(input)) throw new Error('Enter a valid sync code…')
   const current = await getSyncConfig()
   const config: SyncConfig = {
     code: normalizeSyncCode(input),
@@ -46,8 +67,7 @@ async function runSync(): Promise<SyncResult | null> {
   const { roomId, key } = await deriveSyncSecrets(config.code)
 
   const response = await fetch(`${API}?room=${encodeURIComponent(roomId)}`, { cache: 'no-store' })
-  if (!response.ok) throw new Error('Sync service unavailable…')
-  const payload = await response.json() as { blobs?: SyncBlob[] }
+  const payload = await readSyncJson<{ blobs?: SyncBlob[] }>(response)
 
   const remotes: SyncSnapshot[] = []
   for (const blob of payload.blobs ?? []) {
@@ -66,7 +86,7 @@ async function runSync(): Promise<SyncResult | null> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ room: roomId, blob }),
   })
-  if (!upload.ok) throw new Error('Could not upload sync data…')
+  await readSyncJson<{ ok: boolean }>(upload)
 
   const savedAt = Date.now()
   const result = { deviceCount: remotes.length + 1, savedAt }
@@ -79,7 +99,8 @@ export async function disconnectSync(): Promise<void> {
   if (config) {
     try {
       const { roomId } = await deriveSyncSecrets(config.code)
-      await fetch(`${API}/${encodeURIComponent(config.deviceId)}?room=${encodeURIComponent(roomId)}`, { method: 'DELETE' })
+      const del = await fetch(`${API}/${encodeURIComponent(config.deviceId)}?room=${encodeURIComponent(roomId)}`, { method: 'DELETE' })
+      try { await readSyncJson<{ ok: boolean }>(del) } catch { /* ignore */ }
     } catch { /* Local disconnect still succeeds. */ }
   }
   await deleteSyncConfig()

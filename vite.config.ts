@@ -10,6 +10,9 @@ export default defineConfig({
       includeAssets: ['favicon.svg'],
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
+          { urlPattern: /^\/api\//, handler: 'NetworkOnly' },
+        ],
       },
       manifest: {
         name: 'SolidTipid',

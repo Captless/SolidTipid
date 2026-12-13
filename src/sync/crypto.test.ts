@@ -10,9 +10,15 @@ afterAll(() => { Object.defineProperty(globalThis, 'crypto', { value: original, 
 describe('sync crypto', () => {
   it('generates a valid code', () => {
     const code = generateSyncCode()
-    expect(code).toMatch(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){5}$/)
+    expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/)
     expect(isValidSyncCode(code)).toBe(true)
     expect(normalizeSyncCode(code.toLowerCase().replace(/-/g, ' '))).toBe(code)
+  })
+
+  it('accepts legacy 16 and 24 character codes', () => {
+    expect(isValidSyncCode('1234-5678-9012-3456')).toBe(true)
+    expect(isValidSyncCode('1234-5678-9012-3456-7890-1234')).toBe(true)
+    expect(isValidSyncCode('ABCD')).toBe(false)
   })
 
   it('round-trips an encrypted snapshot', async () => {

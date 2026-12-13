@@ -1,7 +1,8 @@
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
-const GROUPS = 6
+const GROUPS = 2
 const GROUP_LENGTH = 4
 const CODE_LENGTH = GROUPS * GROUP_LENGTH
+const VALID_LENGTHS = [8, 16, 24]
 
 export function generateSyncCode(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH))
@@ -23,7 +24,7 @@ export function normalizeSyncCode(input: string): string {
 
 export function isValidSyncCode(input: string): boolean {
   const clean = input.toUpperCase().replace(/[^0-9A-Z]/g, '')
-  return clean.length === CODE_LENGTH && [...clean].every(c => ALPHABET.includes(c))
+  return VALID_LENGTHS.includes(clean.length) && [...clean].every(c => ALPHABET.includes(c))
 }
 
 function toBase64Url(bytes: Uint8Array): string {
