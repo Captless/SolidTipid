@@ -34,7 +34,8 @@ export function SyncSheet({ open, onClose, notify }: { open: boolean; onClose: (
 
   const doJoin = () => run('join', async () => {
     await joinSync(entered)
-    notify('Sync code connected…')
+    const result = await attemptSync()
+    notify(result ? `Synced ${result.deviceCount} device${result.deviceCount === 1 ? '' : 's'}…` : 'Sync code connected…')
   })
 
   const doSync = () => run('sync', async () => {
@@ -67,7 +68,7 @@ export function SyncSheet({ open, onClose, notify }: { open: boolean; onClose: (
           </div>
           <p className="settings-lead">Already have a code?</p>
           <div className="settings-block">
-            <Input id="sync-code" label="Sync code" value={entered} onChange={e => setEntered(e.target.value)} placeholder="XXXX-XXXX" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+            <Input id="sync-code" label="Sync code" value={entered} onChange={e => setEntered(e.target.value.toUpperCase())} placeholder="XXXX-XXXX" autoCapitalize="characters" autoCorrect="off" spellCheck={false} style={{ textTransform: 'uppercase' }} />
             <div className="settings-actions"><Button loading={busy === 'join'} onClick={doJoin} disabled={!entered.trim()}>Connect</Button></div>
           </div>
         </>
