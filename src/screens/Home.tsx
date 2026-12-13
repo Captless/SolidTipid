@@ -27,7 +27,7 @@ export function Home({ notify, syncing }: { notify: (m: string) => void; syncing
   }
 
   return <>
-    <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><Button variant="text" onClick={handleResync} disabled={syncing} aria-label={syncing ? 'Syncing…' : 'Resync'}>⟳</Button><span className="sync-status">{syncStatus}</span></div>
+    <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><div className="sync-control"><Button variant="text" onClick={handleResync} disabled={syncing} aria-label={syncing ? 'Syncing…' : 'Resync'}>⟳</Button><span className="sync-status">{syncStatus}</span></div></div>
     <div className="stack">
       <section className="surface summary">
         <div className="summary-primary">
