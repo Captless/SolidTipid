@@ -4,8 +4,8 @@ import { formatMoney } from '../domain/money'
 export const Chevron = () => <svg className="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'text'; loading?: boolean }
-export function Button({ variant = 'primary', loading, className = '', children, disabled, ...rest }: ButtonProps) {
-  return <button {...rest} disabled={disabled || loading} className={`btn btn--${variant} ${className}`}>
+export function Button({ type = 'button', variant = 'primary', loading, className = '', children, disabled, ...rest }: ButtonProps) {
+  return <button {...rest} type={type} disabled={disabled || loading} className={`btn btn--${variant} ${className}`}>
     {loading ? 'Saving…' : children}
   </button>
 }

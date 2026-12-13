@@ -71,7 +71,7 @@ export function RecordForm({ open, onClose, categories, notify, editing }: {
           <option value="">None</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         {!addingCategory && <button type="button" className="inline-new" onClick={() => setAddingCategory(true)}>+ New category</button>}
-        {addingCategory && <div className="new-category"><Input id="rec-new" label="New category" name="newCategory" autoComplete="off" value={newName} onChange={e => setNewName(e.target.value)} error={errors.category} /><Button variant="text" onClick={createCategory}>Add</Button></div>}
+        {addingCategory && <div className="new-category"><Input id="rec-new" label="New category" name="newCategory" autoComplete="off" value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void createCategory() } }} error={errors.category} /><Button variant="text" onClick={createCategory}>Add</Button></div>}
       </div>
       <Input id="rec-date" label="Date" name="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
       <label className="check"><input type="checkbox" checked={onSale} onChange={e => setOnSale(e.target.checked)} /> Bought on sale</label>
