@@ -39,6 +39,8 @@ Financial correctness over visual complexity. One source of truth: a single list
 | Storage | IndexedDB via Dexie |
 | PWA | vite-plugin-pwa |
 | Tests | Vitest, React Testing Library |
+| Sync API | Cloudflare Pages Functions + Workers KV |
+| Local API dev | Wrangler + `@cloudflare/workers-types` |
 
 No state library, charting library, CSS framework, analytics, or large dependency set.
 
@@ -46,9 +48,11 @@ No state library, charting library, CSS framework, analytics, or large dependenc
 
 ## 3. Architecture
 
-Layers: presentation (screens + canonical components), application logic (validation, financial functions), data access (Dexie repositories), domain (types + calculations).
+Layers: presentation (screens + canonical components), application logic (validation, financial functions), data access (Dexie repositories), domain (types + calculations), sync (crypto, merge, API client).
 
 Financial calculations live outside React in `src/domain/finance.ts`. UI displays results; no component calculates totals independently.
+
+Device sync is optional: encrypted blobs move through a same-origin Cloudflare Pages Function backed by KV. The server never sees the code or plaintext.
 
 ---
 
@@ -58,9 +62,9 @@ Amounts are integer centavos. ₱1,250.50 = `125050`.
 
 ### 4.1 Categories
 
-Fields: `id`, `name`, `createdAt`, `updatedAt`.
+Fields: `id`, `name`, `createdAt`, `updatedAt`, `deletedAt?`.
 
-No defaults. Deleting a category keeps its name on historical records via `categoryName`.
+No defaults. Deleting a category is a soft delete; historical records keep `categoryName`.
 
 ### 4.2 Expenses
 
@@ -73,6 +77,12 @@ Description is required. Records are soft-deleted.
 Extends an expense record: `transactionId`, `originalPrice`, `purchasePrice`, `store?`.
 
 Rules: `originalPrice > 0`, `0 ≤ purchasePrice ≤ originalPrice`, `purchasePrice === expense.amount`. Exactly one expense per discounted purchase. Discounts are never income.
+
+### 4.4 Sync metadata
+
+`SyncConfig`: `code`, `deviceId`, `createdAt`, `lastSyncAt?`, `deviceCount?`. Stored in the Dexie `settings` table under key `sync`.
+
+`SyncSnapshot`: `format: 1`, `deviceId`, `savedAt`, plus full `categories`, `transactions`, and `purchaseDetails` arrays. Encrypted with AES-GCM before upload. One KV key per device: `room:<roomId>:device:<deviceId>`.
 
 ---
 
@@ -96,7 +106,7 @@ Three text-only nav destinations: **Home**, **Records**, **Settings**.
 
 Record form: description, amount, category (with inline "+ New category"), date, "Bought on sale" toggle + original price. Save/cancel/delete.
 
-**Settings** — third bottom-bar tab. Shows app version from `package.json` in muted text beside the title, then a list of data actions: Categories, Backup & restore (export, merge/replace import), Clear data (two-step confirm). Each action opens its own focused sheet; the Settings hub itself is not a sheet.
+**Settings** — third bottom-bar tab. Shows app version from `package.json` in muted text beside the title, then two lists. **Sync**: Device sync (create code, enter code, copy, sync now, disconnect). **Data**: Categories, Backup & restore (export, merge/replace import), Clear data (two-step confirm). Each action opens its own focused sheet; the Settings hub itself is not a sheet.
 
 ---
 
@@ -156,13 +166,14 @@ Gradients, glassmorphism, decorative blobs, card-in-card, badge/icon spam, arbit
 
 ## 8. Storage & Migration
 
-IndexedDB via Dexie. Schema v3: `categories` (`id, name`), `transactions` (`id, date, categoryId`), `purchaseDetails` (`transactionId`). Tables `bills` and `billPayments` are dropped.
+IndexedDB via Dexie. Schema v4: `categories` (`id, name`), `transactions` (`id, date, categoryId`), `purchaseDetails` (`transactionId`), `settings` (`key`). Tables `bills` and `billPayments` are dropped.
 
 Migration from earlier versions:
 
 - v2 removed accounts and transfers, cleared hardcoded categories, populated `categoryName`.
 - v3 deletes non-expense records and any record categorized as `Bills` (bill-linked records), removes `type`, and derives `description` from `categoryName` (fallback `"Expense"`).
-- Backup/import format is `version: 3` with categories, transactions, purchaseDetails; merge or replace mode.
+- v4 adds the `settings` table for sync configuration.
+- Backup/import format remains `version: 3` with categories, transactions, purchaseDetails; merge or replace mode. Sync config is not included in backups.
 
 ---
 
@@ -171,14 +182,15 @@ Migration from earlier versions:
 - All input validated in application logic before writes; amount must be a positive integer in centavos.
 - IDs generated with `crypto.randomUUID()`.
 - Multi-record writes wrapped in Dexie transactions.
-- No remote calls, no analytics, no third-party scripts.
+- No analytics and no third-party scripts. The only remote calls are optional sync requests to the app's own `/api/sync` Cloudflare Pages Function.
+- Sync code is 24 Crockford base32 characters (120 bits). `roomId` is SHA-256 of the code; AES key is PBKDF2-SHA256 (600,000 iterations). Server stores ciphertext only. Lost code cannot be recovered.
 - Keyboard navigation and screen-reader labels required for all controls.
 
 ---
 
 ## 10. Performance & Offline
 
-- PWA with auto-update and cached shell/icons.
+- PWA with auto-update and cached shell/icons. `/api/*` is excluded from navigation fallback and runtime caching.
 - `useLiveQuery` for reactive reads; no polling.
 - No images in the UI; tiny SVG/PNG icons only.
 - Build output stays small; dependencies limited to those in Section 2.
@@ -188,9 +200,10 @@ Migration from earlier versions:
 ## 11. Testing Strategy
 
 - Unit tests for `src/domain/finance.ts`: expense totals, deleted/out-of-period exclusion, purchase validation, savings matching, month summary.
+- Unit tests for `src/sync/crypto.ts` (code validation, derive, encrypt/decrypt round-trip) and `src/sync/merge.ts` (newest wins, tombstones, category dedupe, purchase detail ownership).
 - `npm run build` runs `tsc --noEmit && vite build`.
 - `npm test` runs Vitest once.
-- Manual browser QA covers category creation, record with description, sale savings math, edit/delete, search/filter, backup export/import, nav, focus states, and empty states.
+- Manual browser QA covers category creation, record with description, sale savings math, edit/delete, search/filter, backup export/import, nav, focus states, empty states, and two-device sync via two IndexedDB states.
 
 ---
 
@@ -202,7 +215,8 @@ Migration from earlier versions:
 4. Home and Records screens; remove Savings/Bills.
 5. Record form with description and sale toggle.
 6. Settings tab: categories, backup/restore, clear data, version label.
-7. Tests, build, browser QA, docs alignment.
+7. Device sync: Pages Functions, crypto, merge, Settings sheet, auto/manual sync.
+8. Tests, build, browser QA, docs alignment.
 
 ---
 
@@ -215,7 +229,9 @@ Migration from earlier versions:
 - [ ] v3 migration deletes bill-linked and non-expense records.
 - [ ] No app header; bottom bar has Home, Records, Settings tabs only.
 - [ ] Reused components only, no one-off element variants.
-- [ ] Build and tests pass; console clean; QA IndexedDB cleared.
+- [ ] Sync code created on device A, entered on device B, record appears on both.
+- [ ] Sync data encrypted; KV holds opaque blobs only; disconnect clears local config.
+- [ ] Build and tests pass; console clean; QA IndexedDB and KV entries cleared.
 
 ---
 
@@ -226,3 +242,28 @@ Migration from earlier versions:
 - Commit messages are short, imperative, Conventional Commit style (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
 - Bump `package.json` version in the same commit for any user-visible release. Internal cleanups keep the current version.
 - Never force-push or reset shared history.
+
+---
+
+## 15. Cloudflare setup (manual)
+
+Use the existing Cloudflare Pages project. No Worker, server, or paid plan needed.
+
+1. Back up data first: Settings → Backup & restore → Export backup.
+2. Cloudflare dashboard → **Workers & Pages** → **KV** → **Create namespace**. Name it `solidtipid-sync`.
+3. Open the SolidTipid Pages project → **Settings** → **Bindings** → **Add** → **KV namespace**.
+   - Variable name: `SYNC_KV` (exact).
+   - KV namespace: `solidtipid-sync`.
+   - Add for both **Production** and **Preview** (or at least Preview for testing).
+4. Redeploy the project so the binding takes effect. With Git-connected Pages, push branch `feat/device-sync`; Cloudflare builds a Preview deployment. Do not merge or push `master`.
+5. Open the Preview URL on device A → Settings → Device sync → **Create sync code**. Copy the code.
+6. Open the same Preview URL on device B → Settings → Device sync → enter the code → **Use this code**. Data merges automatically and shows in Records.
+7. After verification, add the same `SYNC_KV` binding to Production and deploy `master` when asked. The same code works there.
+
+Notes:
+- The code is 24 characters. Anyone with it can read synced data. Treat it like a password.
+- Lost code means unrecoverable encrypted data. Keep the backup file.
+- Sync writes only when data changes. Free-tier KV limits are far above personal use.
+- `/api/*` is excluded from the service worker cache; sync needs network.
+- Optional local test: `npm run build` then `npx wrangler pages dev dist --kv=SYNC_KV --port 8788`.
+- **Disconnect** deletes this device's blob from KV and clears local sync config. Local expense data stays.

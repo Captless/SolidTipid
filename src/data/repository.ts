@@ -1,18 +1,18 @@
 import { db, uid } from './db'
-import type { Category, Expense, PurchaseDetail } from '../domain/types'
+import type { Category, Expense, PurchaseDetail, SyncConfig, SyncSnapshot } from '../domain/types'
 import { isValidPurchase } from '../domain/finance'
 
 const now = () => Date.now()
 const requirePositive = (amount: number) => { if (!Number.isInteger(amount) || amount <= 0) throw new Error('Enter an amount greater than zero…') }
 
-export const listCategories = () => db.categories.toArray()
+export const listCategories = () => db.categories.filter(c => !c.deletedAt).toArray()
 export const listRecords = () => db.transactions.orderBy('date').reverse().toArray()
 export const listPurchaseDetails = () => db.purchaseDetails.toArray()
 
 export async function addCategory(name: string) {
   const clean = name.trim()
   if (!clean) throw new Error('Enter a category name…')
-  if (await db.categories.where('name').equals(clean).count()) throw new Error('Category already exists…')
+  if (await db.categories.where('name').equals(clean).filter(c => !c.deletedAt).count()) throw new Error('Category already exists…')
   const t = now()
   const category: Category = { id: uid(), name: clean, createdAt: t, updatedAt: t }
   await db.categories.add(category)
@@ -26,9 +26,10 @@ export async function renameCategory(id: string, name: string) {
 }
 
 export async function deleteCategory(id: string) {
+  const t = now()
   await db.transaction('rw', db.categories, db.transactions, async () => {
-    await db.categories.delete(id)
-    await db.transactions.where('categoryId').equals(id).modify({ categoryId: undefined })
+    await db.categories.update(id, { deletedAt: t, updatedAt: t })
+    await db.transactions.where('categoryId').equals(id).modify({ categoryId: undefined, updatedAt: t })
   })
 }
 
@@ -102,6 +103,42 @@ export async function importData(backup: Backup, mode: 'merge' | 'replace') {
     await Promise.all([
       db.categories.bulkPut(backup.categories), db.transactions.bulkPut(backup.transactions),
       db.purchaseDetails.bulkPut(backup.purchaseDetails),
+    ])
+  })
+}
+
+export const getSetting = async <T,>(key: string): Promise<T | undefined> =>
+  ((await db.settings.get(key))?.value as T | undefined)
+
+export const setSetting = async <T,>(key: string, value: T) => {
+  await db.settings.put({ key, value })
+}
+
+export const deleteSetting = async (key: string) => {
+  await db.settings.delete(key)
+}
+
+export const getSyncConfig = () => getSetting<SyncConfig>('sync')
+export const setSyncConfig = (config: SyncConfig) => setSetting('sync', config)
+export const deleteSyncConfig = () => deleteSetting('sync')
+
+export async function getSyncSnapshot(deviceId: string): Promise<SyncSnapshot> {
+  const [categories, transactions, purchaseDetails] = await Promise.all([
+    db.categories.toArray(), db.transactions.toArray(), db.purchaseDetails.toArray(),
+  ])
+  return { format: 1, deviceId, savedAt: now(), categories, transactions, purchaseDetails }
+}
+
+export async function applySyncSnapshot(snapshot: SyncSnapshot) {
+  if (snapshot?.format !== 1 || !Array.isArray(snapshot.categories) || !Array.isArray(snapshot.transactions) || !Array.isArray(snapshot.purchaseDetails)) {
+    throw new Error('Invalid sync data…')
+  }
+  const tables = [db.categories, db.transactions, db.purchaseDetails]
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map(t => t.clear()))
+    await Promise.all([
+      db.categories.bulkPut(snapshot.categories), db.transactions.bulkPut(snapshot.transactions),
+      db.purchaseDetails.bulkPut(snapshot.purchaseDetails),
     ])
   })
 }

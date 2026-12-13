@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clearAllData, exportData, importData, type Backup } from './data/repository'
+import { useData } from './data/useData'
 import { Button, Choice, Sheet, Toast } from './components/ui'
 import { CategoryManager } from './components/CategoryManager'
+import { SyncSheet } from './components/SyncSheet'
 import { Home } from './screens/Home'
 import { Records } from './screens/Records'
 import { Settings } from './screens/Settings'
+import { syncNow } from './sync/client'
 
 type Tab = 'home' | 'records' | 'settings'
 const tabs: { value: Tab; label: string }[] = [
@@ -16,7 +19,7 @@ const readTab = (): Tab => {
   const value = location.hash.slice(1)
   return value === 'records' || value === 'settings' ? value : 'home'
 }
-type Panel = 'categories' | 'backup' | 'clear' | null
+type Panel = 'sync' | 'categories' | 'backup' | 'clear' | null
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(readTab)
@@ -26,6 +29,32 @@ export default function App() {
   const [confirmClear, setConfirmClear] = useState(false)
   const [error, setError] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const data = useData()
+  const dataSignature = useMemo(() => {
+    if (!data) return ''
+    const key = <T extends object,>(items: T[], id: (item: T) => string) =>
+      items.map(item => `${id(item)}:${'updatedAt' in item && typeof item.updatedAt === 'number' ? item.updatedAt : 0}`).sort().join(',')
+    return [key(data.categories, item => item.id), key(data.records, item => item.id), key(data.purchaseDetails, item => item.transactionId)].join('|')
+  }, [data])
+  const lastSignature = useRef('')
+  const syncing = useRef(false)
+
+  useEffect(() => {
+    void syncNow().catch(() => {})
+    const onVisible = () => { if (document.visibilityState === 'visible') void syncNow().catch(() => {}) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  useEffect(() => {
+    if (!dataSignature || syncing.current || dataSignature === lastSignature.current) return
+    const id = setTimeout(() => {
+      if (syncing.current || dataSignature === lastSignature.current) return
+      syncing.current = true
+      void syncNow().then(() => { lastSignature.current = dataSignature }).catch(() => {}).finally(() => { syncing.current = false })
+    }, 1200)
+    return () => clearTimeout(id)
+  }, [dataSignature])
 
   useEffect(() => {
     const onHash = () => {
@@ -42,6 +71,7 @@ export default function App() {
 
   function closeAll() { setPanel(null); setError(''); setConfirmClear(false) }
   function openPanel(next: Exclude<Panel, null>) { setError(''); setConfirmClear(false); setPanel(next) }
+  function openSync() { openPanel('sync') }
   function openCategories() { openPanel('categories') }
   function openBackup() { openPanel('backup') }
   function openClear() { openPanel('clear') }
@@ -69,12 +99,13 @@ export default function App() {
     <main id="main" className="app" tabIndex={-1}>
       {tab === 'home' && <Home notify={notify} />}
       {tab === 'records' && <Records notify={notify} />}
-      {tab === 'settings' && <Settings onCategories={openCategories} onBackup={openBackup} onClear={openClear} />}
+      {tab === 'settings' && <Settings onSync={openSync} onCategories={openCategories} onBackup={openBackup} onClear={openClear} />}
     </main>
     <nav className="nav" aria-label="Primary">
       {tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}
     </nav>
     <Toast message={toast} />
+    <SyncSheet open={panel === 'sync'} onClose={closeAll} notify={notify} />
     <CategoryManager open={panel === 'categories'} onClose={closeAll} notify={notify} />
     <Sheet open={panel === 'backup'} onClose={closeAll} title="Backup & restore">
       <div className="form">

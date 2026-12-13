@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Category, Expense, PurchaseDetail } from '../domain/types'
+import type { Category, Expense, PurchaseDetail, Setting } from '../domain/types'
 
 export const uid = () => crypto.randomUUID()
 
@@ -7,6 +7,7 @@ export const db = new Dexie('SolidTipid') as Dexie & {
   categories: EntityTable<Category, 'id'>
   transactions: EntityTable<Expense, 'id'>
   purchaseDetails: EntityTable<PurchaseDetail, 'transactionId'>
+  settings: EntityTable<Setting, 'key'>
 }
 
 db.version(1).stores({
@@ -56,4 +57,11 @@ db.version(3).stores({
     r.description = String(r.categoryName || r.description || 'Expense')
     delete r.type
   })
+})
+
+db.version(4).stores({
+  categories: 'id, name',
+  transactions: 'id, date, categoryId',
+  purchaseDetails: 'transactionId',
+  settings: 'key',
 })
