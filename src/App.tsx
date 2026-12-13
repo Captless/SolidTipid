@@ -4,6 +4,7 @@ import { Button, Choice, Chevron, List, ListRow, Sheet, Toast } from './componen
 import { CategoryManager } from './components/CategoryManager'
 import { Home } from './screens/Home'
 import { Records } from './screens/Records'
+import { APP_VERSION } from './version'
 
 type Tab = 'home' | 'records'
 const tabs: { value: Tab; label: string }[] = [{ value: 'home', label: 'Home' }, { value: 'records', label: 'Records' }]
@@ -49,18 +50,17 @@ export default function App() {
 
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
-    <header className="app-header">
-      <div className="brand"><strong>SolidTipid</strong><span className="caption">Expense recorder</span></div>
-      <Button variant="text" onClick={openHub}>Settings</Button>
-    </header>
     <main id="main" className="app" tabIndex={-1}>
       {tab === 'home' && <Home notify={notify} />}
       {tab === 'records' && <Records notify={notify} />}
     </main>
-    <nav className="nav" aria-label="Primary">{tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}</nav>
+    <nav className="nav" aria-label="Primary">
+      {tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}
+      <button type="button" onClick={openHub}>Settings</button>
+    </nav>
     <Toast message={toast} />
     <CategoryManager open={panel === 'categories'} onClose={closeAll} notify={notify} />
-    <Sheet open={panel === 'hub'} onClose={closeAll} title="Settings">
+    <Sheet open={panel === 'hub'} onClose={closeAll} title="Settings" meta={`v${APP_VERSION}`}>
       <div className="form">
         <p className="settings-lead">Manage your data and preferences.</p>
         <List empty="">

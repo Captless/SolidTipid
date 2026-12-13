@@ -95,7 +95,7 @@ Two text-only nav destinations: **Home**, **Records**.
 
 Record form: description, amount, category (with inline "+ New category"), date, "Bought on sale" toggle + original price. Save/cancel/delete.
 
-**Settings** — header button opening one sheet: Manage categories, Backup & restore (export, merge/replace import), Clear data (two-step confirm). Not a nav tab.
+**Settings** — action in the bottom bar (not a header button or nav tab) opening one sheet: Manage categories, Backup & restore (export, merge/replace import), Clear data (two-step confirm). App version from `package.json` appears in muted text beside the sheet title.
 
 ---
 
@@ -127,7 +127,8 @@ One canonical component per element type. Reuse the same button, input, select, 
 | `--radius` / `--radius-lg` / `--radius-pill` | `12px` / `18px` / `999px` |
 | `--shadow` | `0 6px 18px rgb(90 65 40 / .07)` |
 | `--font` | `"Aptos", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif` |
-| Type scale | `13 / 15 / 16 / 18 / 22px` via `--fs-caption`, `--fs-body`, `--fs-strong`, `--fs-h2/--fs-brand`, `--fs-h1` |
+| Type scale | `13 / 15 / 16 / 17 / 22 / 32px` via `--fs-caption`, `--fs-body`, `--fs-strong`, `--fs-h2`, `--fs-h1`, `--fs-hero` |
+| Motion | `--dur-fast/base/slow` = `120/180/220ms`, `--ease-out`; feedback only, no artificial latency |
 
 Light theme only; `color-scheme: light`. Theme color and PWA manifest use `#f7f3ee`.
 
@@ -199,7 +200,7 @@ Migration from earlier versions:
 3. Canonical UI components and Warm Utility tokens/styles.
 4. Home and Records screens; remove Savings/Bills.
 5. Record form with description and sale toggle.
-6. Settings sheet: categories, backup/restore, clear data.
+6. Bottom-bar Settings action and sheet: categories, backup/restore, clear data, version label.
 7. Tests, build, browser QA, docs alignment.
 
 ---
@@ -211,6 +212,16 @@ Migration from earlier versions:
 - [ ] Discounted purchase produces one expense and correct `saved` value.
 - [ ] Deleted categories keep historical `categoryName`.
 - [ ] v3 migration deletes bill-linked and non-expense records.
-- [ ] Two nav tabs only; footer backup; PWA icons/theme warm.
+- [ ] No app header; bottom bar has Home, Records, Settings action only.
 - [ ] Reused components only, no one-off element variants.
 - [ ] Build and tests pass; console clean; QA IndexedDB cleared.
+
+---
+
+## 14. Version Control (strict)
+
+- `package.json` is the single source of truth for the app version shown in Settings.
+- Every change must be committed and pushed to `origin/master` before the task ends. Never leave uncommitted work.
+- Commit messages are short, imperative, Conventional Commit style (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
+- Bump `package.json` version in the same commit for any user-visible release. Internal cleanups keep the current version.
+- Never force-push or reset shared history.

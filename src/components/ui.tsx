@@ -53,7 +53,7 @@ export function ListSection({ title, caption, empty, children }: { title: string
   return <section className="list-section"><div className="list-heading"><h2>{title}</h2>{caption && <p className="caption">{caption}</p>}</div><List empty={empty}>{children}</List></section>
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, meta, children }: { open: boolean; onClose: () => void; title: string; meta?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -66,7 +66,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   return <>
     <button type="button" className="backdrop" aria-label={`Close ${title}`} onClick={onClose} />
     <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
-      <div className="sheet-head"><h2>{title}</h2><button type="button" className="btn btn--text" onClick={onClose}>Close</button></div>
+      <div className="sheet-head"><div className="sheet-title"><h2>{title}</h2>{meta && <span className="sheet-meta">{meta}</span>}</div><button type="button" className="btn btn--text" onClick={onClose}>Close</button></div>
       {children}
     </div>
   </>
