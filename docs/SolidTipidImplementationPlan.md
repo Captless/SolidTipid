@@ -9,10 +9,11 @@
 
 ## 1. Project Objective
 
-Record everyday expenses and see money saved when items are bought on sale. Two areas only:
+Record everyday expenses and see money saved when items are bought on sale. Three areas only:
 
 1. **Home** — monthly spending, sale savings, read-only recent sale purchases.
 2. **Records** — searchable history with add/edit/delete.
+3. **Settings** — categories, backup/restore, clear data.
 
 Financial correctness over visual complexity. One source of truth: a single list of expense records.
 
@@ -87,7 +88,7 @@ Rules: `originalPrice > 0`, `0 ≤ purchasePrice ≤ originalPrice`, `purchasePr
 
 ## 6. Navigation & Screens
 
-Two text-only nav destinations: **Home**, **Records**.
+Three text-only nav destinations: **Home**, **Records**, **Settings**.
 
 **Home** — month caption, "Spent this month", "Saved this month", "Total saved from sales", read-only "Recent sale savings" list, record button. Home sale rows are not editable.
 
@@ -95,7 +96,7 @@ Two text-only nav destinations: **Home**, **Records**.
 
 Record form: description, amount, category (with inline "+ New category"), date, "Bought on sale" toggle + original price. Save/cancel/delete.
 
-**Settings** — action in the bottom bar (not a header button or nav tab) opening one sheet: Manage categories, Backup & restore (export, merge/replace import), Clear data (two-step confirm). App version from `package.json` appears in muted text beside the sheet title.
+**Settings** — third bottom-bar tab. Shows app version from `package.json` in muted text beside the title, then a list of data actions: Categories, Backup & restore (export, merge/replace import), Clear data (two-step confirm). Each action opens its own focused sheet; the Settings hub itself is not a sheet.
 
 ---
 
@@ -200,7 +201,7 @@ Migration from earlier versions:
 3. Canonical UI components and Warm Utility tokens/styles.
 4. Home and Records screens; remove Savings/Bills.
 5. Record form with description and sale toggle.
-6. Bottom-bar Settings action and sheet: categories, backup/restore, clear data, version label.
+6. Settings tab: categories, backup/restore, clear data, version label.
 7. Tests, build, browser QA, docs alignment.
 
 ---
@@ -212,7 +213,7 @@ Migration from earlier versions:
 - [ ] Discounted purchase produces one expense and correct `saved` value.
 - [ ] Deleted categories keep historical `categoryName`.
 - [ ] v3 migration deletes bill-linked and non-expense records.
-- [ ] No app header; bottom bar has Home, Records, Settings action only.
+- [ ] No app header; bottom bar has Home, Records, Settings tabs only.
 - [ ] Reused components only, no one-off element variants.
 - [ ] Build and tests pass; console clean; QA IndexedDB cleared.
 

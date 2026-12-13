@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearAllData, exportData, importData, type Backup } from './data/repository'
-import { Button, Choice, Chevron, List, ListRow, Sheet, Toast } from './components/ui'
+import { Button, Choice, Sheet, Toast } from './components/ui'
 import { CategoryManager } from './components/CategoryManager'
 import { Home } from './screens/Home'
 import { Records } from './screens/Records'
-import { APP_VERSION } from './version'
+import { Settings } from './screens/Settings'
 
-type Tab = 'home' | 'records'
-const tabs: { value: Tab; label: string }[] = [{ value: 'home', label: 'Home' }, { value: 'records', label: 'Records' }]
-const readTab = (): Tab => location.hash.slice(1) === 'records' ? 'records' : 'home'
-type Panel = 'hub' | 'categories' | 'backup' | 'clear' | null
+type Tab = 'home' | 'records' | 'settings'
+const tabs: { value: Tab; label: string }[] = [
+  { value: 'home', label: 'Home' },
+  { value: 'records', label: 'Records' },
+  { value: 'settings', label: 'Settings' },
+]
+const readTab = (): Tab => {
+  const value = location.hash.slice(1)
+  return value === 'records' || value === 'settings' ? value : 'home'
+}
+type Panel = 'categories' | 'backup' | 'clear' | null
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(readTab)
@@ -20,15 +27,24 @@ export default function App() {
   const [error, setError] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => { const onHash = () => setTab(readTab()); addEventListener('hashchange', onHash); return () => removeEventListener('hashchange', onHash) }, [])
+  useEffect(() => {
+    const onHash = () => {
+      setTab(readTab())
+      setPanel(null)
+      setError('')
+      setConfirmClear(false)
+    }
+    addEventListener('hashchange', onHash)
+    return () => removeEventListener('hashchange', onHash)
+  }, [])
   const notify = useCallback((m: string) => { setToast(m); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500) }, [])
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
-  function openHub() { setError(''); setConfirmClear(false); setPanel('hub') }
   function closeAll() { setPanel(null); setError(''); setConfirmClear(false) }
-  function openCategories() { setPanel('categories') }
-  function openBackup() { setPanel('backup') }
-  function openClear() { setPanel('clear') }
+  function openPanel(next: Exclude<Panel, null>) { setError(''); setConfirmClear(false); setPanel(next) }
+  function openCategories() { openPanel('categories') }
+  function openBackup() { openPanel('backup') }
+  function openClear() { openPanel('clear') }
 
   async function doExport() {
     const backup = await exportData()
@@ -53,23 +69,13 @@ export default function App() {
     <main id="main" className="app" tabIndex={-1}>
       {tab === 'home' && <Home notify={notify} />}
       {tab === 'records' && <Records notify={notify} />}
+      {tab === 'settings' && <Settings onCategories={openCategories} onBackup={openBackup} onClear={openClear} />}
     </main>
     <nav className="nav" aria-label="Primary">
       {tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}
-      <button type="button" onClick={openHub}>Settings</button>
     </nav>
     <Toast message={toast} />
     <CategoryManager open={panel === 'categories'} onClose={closeAll} notify={notify} />
-    <Sheet open={panel === 'hub'} onClose={closeAll} title="Settings" meta={`v${APP_VERSION}`}>
-      <div className="form">
-        <p className="settings-lead">Manage your data and preferences.</p>
-        <List empty="">
-          <ListRow primary="Categories" secondary="Create, rename, delete" trailing={<Chevron />} onClick={openCategories} />
-          <ListRow primary="Backup & restore" secondary="Export or import a file" trailing={<Chevron />} onClick={openBackup} />
-          <ListRow primary="Clear data" secondary="Remove all local data" trailing={<Chevron />} tone="danger" onClick={openClear} />
-        </List>
-      </div>
-    </Sheet>
     <Sheet open={panel === 'backup'} onClose={closeAll} title="Backup & restore">
       <div className="form">
         <p className="settings-lead">Data stays on this device.</p>
