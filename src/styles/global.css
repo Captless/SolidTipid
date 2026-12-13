@@ -25,9 +25,8 @@ button { cursor: pointer; touch-action: manipulation; border: 0; background: non
 @media (pointer: coarse) { .app { padding-top: max(18px, env(safe-area-inset-top)); padding-left: max(var(--space), env(safe-area-inset-left)); padding-right: max(var(--space), env(safe-area-inset-right)); } }
 .page-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
 .page-head h1 { scroll-margin-top: 16px; }
-.section { flex: 0 0 auto; margin-top: 26px; }
-.section--scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.section h2 { margin-bottom: 10px; padding-left: 2px; }
+.list-section { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; margin-top: 26px; }
+.list-section h2 { flex: 0 0 auto; margin-bottom: 10px; padding-left: 2px; }
 .stack { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
 .surface { flex: 0 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; display: grid; gap: 10px; }
 .surface--filters { gap: 14px; }
@@ -47,11 +46,16 @@ button { cursor: pointer; touch-action: manipulation; border: 0; background: non
 .nav a { display: block; padding: 12px; text-align: center; text-decoration: none; color: var(--muted); border-radius: var(--radius-pill); font-weight: var(--fw-medium); }
 .nav a[aria-current="page"] { color: var(--accent); background: var(--surface-soft); }
 
+@media (pointer: fine) { html { overscroll-behavior: none; } }
+
 @media (max-height: 560px) {
   .app-header { padding: 14px var(--space) 0; }
   .app { padding: 12px var(--space) 0; }
-  .page-head { margin-bottom: 14px; }
-  .section { margin-top: 18px; }
-  .surface { padding: 14px; }
-  .stack { gap: 14px; }
+  .page-head { margin-bottom: 10px; }
+  .list-section { margin-top: 10px; min-height: 96px; }
+  .list-section h2 { margin-bottom: 6px; }
+  .surface { padding: 12px; gap: 4px; }
+  .metric { padding: 3px 0; }
+  .stack { gap: 10px; }
+  .row { padding: 10px 0; }
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useData } from '../data/useData'
 import { monthSummary, purchaseSavings } from '../domain/finance'
 import { formatDate, formatMonth, formatMoney } from '../domain/money'
-import { Amount, Button, List, ListRow } from '../components/ui'
+import { Amount, Button, ListRow, ListSection } from '../components/ui'
 import { RecordForm } from '../components/RecordForm'
 import { Loading } from './common'
 
@@ -27,11 +27,9 @@ export function Home({ notify }: { notify: (m: string) => void }) {
         <div className="metric"><span className="caption">Saved this month</span><Amount value={month.saved} signed /></div>
         <div className="metric metric--total"><span className="caption">Total saved from sales</span><Amount value={totalSaved} signed /></div>
       </section>
-      <section className="section"><h2>Recent sale savings</h2>
-        <List empty="No sale purchases yet." scroll>
-          {sales.map(({ d, r }) => <ListRow key={d.transactionId} primary={r!.description} secondary={`${formatDate(r!.date)} · paid ${formatMoney(d.purchasePrice)} from ${formatMoney(d.originalPrice)}`} amount={<Amount value={d.originalPrice - d.purchasePrice} signed />} />)}
-        </List>
-      </section>
+      <ListSection title="Recent sale savings" empty="No sale purchases yet.">
+        {sales.map(({ d, r }) => <ListRow key={d.transactionId} primary={r!.description} secondary={`${formatDate(r!.date)} · paid ${formatMoney(d.purchasePrice)} from ${formatMoney(d.originalPrice)}`} amount={<Amount value={d.originalPrice - d.purchasePrice} signed />} />)}
+      </ListSection>
     </div>
     <RecordForm open={adding} onClose={() => setAdding(false)} categories={categories} notify={notify} />
   </>
