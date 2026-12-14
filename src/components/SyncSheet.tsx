@@ -66,11 +66,11 @@ export function SyncSheet({ open, onClose, notify, syncing }: { open: boolean; o
     <div className="form">
       {!config ? (
         <>
-          <p className="settings-lead">Sync across your devices with one code. Data stays encrypted.</p>
+          <p className="settings-lead">Sync across devices. Data is encrypted before it leaves this device.</p>
           <div className="settings-block">
             <div className="settings-actions"><Button loading={busy === 'create'} onClick={doCreate}>Create sync code</Button></div>
           </div>
-          <p className="settings-lead">Already have a code?</p>
+          <p className="caption">or</p>
           <div className="settings-block">
             <Input id="sync-code" label="Sync code" value={entered} onChange={e => setEntered(e.target.value.toUpperCase())} placeholder="XXXX-XXXX" autoCapitalize="characters" autoCorrect="off" spellCheck={false} style={{ textTransform: 'uppercase' }} />
             <div className="settings-actions"><Button loading={busy === 'join'} onClick={doJoin} disabled={!entered.trim()}>Connect</Button></div>
@@ -78,8 +78,8 @@ export function SyncSheet({ open, onClose, notify, syncing }: { open: boolean; o
         </>
       ) : (
         <>
-          <p className="settings-lead">Use this code on your other devices. Keep it private.</p>
           <div className="settings-block">
+            <p className="caption">Your sync code</p>
             <div className="sync-code-row"><p className="sync-code">{config.code}</p><Button variant="text" loading={busy === 'copy'} onClick={doCopy}>Copy</Button></div>
             <div className="sync-control">
               <Button variant="text" onClick={doSync} disabled={isSyncing} aria-label={isSyncing ? 'Syncing…' : 'Sync now'} aria-busy={isSyncing}><Refresh spinning={isSyncing} /></Button>
@@ -87,7 +87,7 @@ export function SyncSheet({ open, onClose, notify, syncing }: { open: boolean; o
             </div>
           </div>
           <div className="settings-block">
-            <p className="settings-lead">Local data stays on this device.</p>
+            <p className="caption">Stops syncing this device. Local expenses stay.</p>
             <div className="settings-actions"><Button variant="text" onClick={doDisconnect}>{confirm ? 'Confirm disconnect' : 'Disconnect'}</Button></div>
           </div>
         </>
