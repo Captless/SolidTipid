@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Category, Expense, PurchaseDetail } from '../domain/types'
 import { fromInputDate, inputDate, parseMoney } from '../domain/money'
 import { addCategory, deleteRecord, saveRecord } from '../data/repository'
+import { syncNow } from '../sync/client'
 import { Button, Input, Sheet } from './ui'
 
 export function RecordForm({ open, onClose, categories, notify, editing }: {
@@ -57,7 +58,7 @@ export function RecordForm({ open, onClose, categories, notify, editing }: {
         description, amount: value!, categoryId: categoryId || undefined, date: fromInputDate(date),
         purchase: onSale ? { originalPrice: originalValue!, purchasePrice: value! } : undefined,
       }, editing?.record.id)
-      notify('Saved…'); onClose()
+      notify('Saved…'); onClose(); void syncNow()
     } catch (err) { setErrors({ form: err instanceof Error ? err.message : 'Could not save.' }) }
     finally { setSaving(false) }
   }
@@ -78,7 +79,7 @@ export function RecordForm({ open, onClose, categories, notify, editing }: {
       {onSale && <Input id="rec-original" label="Original price (₱)" name="original" inputMode="decimal" autoComplete="off" value={original} onChange={e => setOriginal(e.target.value)} error={errors.original} />}
       {errors.form && <p className="error" role="alert">{errors.form}</p>}
       <div className="form-actions">
-        {editing && <Button type="button" variant="text" onClick={async () => { if (!confirmDelete) { setConfirmDelete(true); return } try { await deleteRecord(editing.record.id); notify('Deleted…'); onClose() } catch (err) { setErrors({ form: err instanceof Error ? err.message : 'Could not delete.' }) } }}>{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}
+        {editing && <Button type="button" variant="text" onClick={async () => { if (!confirmDelete) { setConfirmDelete(true); return } try { await deleteRecord(editing.record.id); notify('Deleted…'); onClose(); void syncNow() } catch (err) { setErrors({ form: err instanceof Error ? err.message : 'Could not delete.' }) } }}>{confirmDelete ? 'Confirm delete' : 'Delete'}</Button>}
         <Button type="button" variant="text" onClick={onClose}>Cancel</Button>
         <Button type="submit" loading={saving}>Save</Button>
       </div>

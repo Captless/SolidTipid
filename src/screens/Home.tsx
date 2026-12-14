@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useData } from '../data/useData'
 import { monthSummary, purchaseSavings } from '../domain/finance'
-import { formatDate, formatMonth, formatMoney } from '../domain/money'
+import { formatDate, formatMoney } from '../domain/money'
 import { Amount, Button, ListRow, ListSection } from '../components/ui'
 import { RecordForm } from '../components/RecordForm'
 import { Loading } from './common'
@@ -20,7 +20,7 @@ export function Home({ notify }: { notify: (m: string) => void }) {
     .slice(0, 5)
 
   return <>
-    <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><Button onClick={() => setAdding(true)}>+ Record</Button></div>
+    <div className="page-head"><h1>Expenses</h1><Button onClick={() => setAdding(true)}>+ Record</Button></div>
     <div className="stack">
       <section className="surface summary">
         <div className="summary-primary">

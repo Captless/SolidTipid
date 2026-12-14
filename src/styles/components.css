@@ -5,7 +5,7 @@
 .btn--text { color: var(--muted); }
 .btn--text:hover { color: var(--accent); }
 .btn--danger { color: var(--expense); }
-.btn--danger:hover { color: var(--expense); background: rgb(179 84 61 / 0.1); }
+.btn--danger:hover { color: var(--expense); }
 .btn:active:not(:disabled) { transform: scale(0.97); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
@@ -61,6 +61,9 @@ select.control { appearance: auto; background-color: var(--surface); color: var(
 .settings-block h3 { font-size: var(--fs-body); font-weight: var(--fw-bold); margin: 0; }
 .settings-actions { display: grid; gap: 6px; justify-items: start; }
 .settings-actions .btn { width: 100%; max-width: 100%; text-align: left; }
+.sync-code { padding: 12px; background: var(--surface-soft); border-radius: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--fs-strong); letter-spacing: 0.06em; word-break: break-all; }
+.sync-code-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sync-code-row .sync-code { flex: 1; min-width: 0; }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
