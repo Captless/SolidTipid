@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clearAllData, exportData, importData, type Backup } from './data/repository'
 import { useData } from './data/useData'
-import { Button, Choice, Sheet, Toast } from './components/ui'
+import { Button, Choice, Refresh, Sheet, Toast } from './components/ui'
 import { CategoryManager } from './components/CategoryManager'
 import { SyncSheet } from './components/SyncSheet'
 import { Home } from './screens/Home'
 import { Records } from './screens/Records'
 import { Settings } from './screens/Settings'
 import { syncNow } from './sync/client'
+import { formatMonth } from './domain/money'
 
 type Tab = 'home' | 'records' | 'settings'
 const tabs: { value: Tab; label: string }[] = [
@@ -38,6 +39,12 @@ export default function App() {
     return [key(data.categories, item => item.id), key(data.records, item => item.id), key(data.purchaseDetails, item => item.transactionId)].join('|')
   }, [data])
   const lastSignature = useRef('')
+
+  async function resync() {
+    if (syncing) return
+    setSyncing(true)
+    try { await syncNow() } catch {} finally { setSyncing(false) }
+  }
 
   useEffect(() => {
     void syncNow().catch(() => {})
@@ -94,7 +101,14 @@ export default function App() {
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <main id="main" className="app" tabIndex={-1}>
-      {tab === 'home' && <Home notify={notify} syncing={syncing} />}
+      <header className="app-bar">
+        <p className="caption">{formatMonth(Date.now())}</p>
+        <div className="sync-control">
+          <Button variant="text" onClick={resync} disabled={syncing} aria-label={syncing ? 'Syncing…' : 'Resync'} aria-busy={syncing}><Refresh spinning={syncing} /></Button>
+          <span className="sync-status" aria-live="polite">{syncing ? 'syncing…' : data?.sync ? (data.sync.lastSyncAt ? 'synced' : 'not synced') : 'sync off'}</span>
+        </div>
+      </header>
+      {tab === 'home' && <Home notify={notify} />}
       {tab === 'records' && <Records notify={notify} />}
       {tab === 'settings' && <Settings onSync={openSync} onCategories={openCategories} onBackup={openBackup} onClear={openClear} />}
     </main>
