@@ -3,13 +3,14 @@ import { useData } from '../data/useData'
 import { monthSummary, purchaseSavings } from '../domain/finance'
 import { formatDate, formatMonth, formatMoney } from '../domain/money'
 import { syncNow } from '../sync/client'
-import { Amount, Button, ListRow, ListSection } from '../components/ui'
+import { Amount, Button, ListRow, ListSection, Refresh } from '../components/ui'
 import { RecordForm } from '../components/RecordForm'
 import { Loading } from './common'
 
 export function Home({ notify, syncing }: { notify: (m: string) => void; syncing: boolean }) {
   const data = useData()
   const [adding, setAdding] = useState(false)
+  const [resyncing, setResyncing] = useState(false)
   if (!data) return <Loading />
   const { records, purchaseDetails, categories, sync } = data
   const month = monthSummary(records, purchaseDetails, Date.now())
@@ -20,14 +21,16 @@ export function Home({ notify, syncing }: { notify: (m: string) => void; syncing
     .sort((a, b) => b.r!.date - a.r!.date || b.r!.createdAt - a.r!.createdAt)
     .slice(0, 5)
 
-  const syncStatus = syncing ? 'syncing…' : sync ? (sync.lastSyncAt ? 'synced' : 'not synced') : 'sync off'
+  const isSyncing = syncing || resyncing
+  const syncStatus = isSyncing ? 'syncing…' : sync ? (sync.lastSyncAt ? 'synced' : 'not synced') : 'sync off'
 
   const handleResync = async () => {
-    try { await syncNow() } catch {}
+    setResyncing(true)
+    try { await syncNow() } catch {} finally { setResyncing(false) }
   }
 
   return <>
-    <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><div className="sync-control"><Button variant="text" onClick={handleResync} disabled={syncing} aria-label={syncing ? 'Syncing…' : 'Resync'}>⟳</Button><span className="sync-status">{syncStatus}</span></div></div>
+    <div className="page-head"><div><p className="caption">{formatMonth(Date.now())}</p><h1>Expenses</h1></div><div className="page-actions"><div className="sync-control"><Button variant="text" onClick={handleResync} disabled={isSyncing} aria-label={isSyncing ? 'Syncing…' : 'Resync'} aria-busy={isSyncing}><Refresh spinning={isSyncing} /></Button><span className="sync-status" aria-live="polite">{syncStatus}</span></div><Button onClick={() => setAdding(true)}>+ Record</Button></div></div>
     <div className="stack">
       <section className="surface summary">
         <div className="summary-primary">

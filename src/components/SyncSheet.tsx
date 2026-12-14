@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getSyncConfig } from '../data/repository'
 import { createSyncCode, attemptSync, disconnectSync, joinSync } from '../sync/client'
-import { Button, Input, Sheet } from './ui'
+import { Button, Input, Refresh, Sheet } from './ui'
 
 type Busy = 'create' | 'join' | 'sync' | 'disconnect' | 'copy' | null
 
@@ -59,7 +59,8 @@ export function SyncSheet({ open, onClose, notify, syncing }: { open: boolean; o
     })
   }
 
-  const syncStatus = syncing ? 'syncing…' : config ? (config.lastSyncAt ? 'synced' : 'not synced') : 'sync off'
+  const isSyncing = syncing || busy === 'sync'
+  const syncStatus = isSyncing ? 'syncing…' : config ? (config.lastSyncAt ? 'synced' : 'not synced') : 'sync off'
 
   return <Sheet open={open} onClose={onClose} title="Device sync">
     <div className="form">
@@ -80,9 +81,9 @@ export function SyncSheet({ open, onClose, notify, syncing }: { open: boolean; o
           <p className="settings-lead">Use this code on your other devices. Keep it private.</p>
           <div className="settings-block">
             <div className="sync-code-row"><p className="sync-code">{config.code}</p><Button variant="text" loading={busy === 'copy'} onClick={doCopy}>Copy</Button></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: 8 }}>
-              <div className="settings-actions"><Button loading={busy === 'sync'} onClick={doSync}>Sync now</Button></div>
-              <p className="sync-status">{syncStatus}</p>
+            <div className="sync-control">
+              <Button variant="text" onClick={doSync} disabled={isSyncing} aria-label={isSyncing ? 'Syncing…' : 'Sync now'} aria-busy={isSyncing}><Refresh spinning={isSyncing} /></Button>
+              <p className="sync-status" aria-live="polite">{syncStatus}</p>
             </div>
           </div>
           <div className="settings-block">
