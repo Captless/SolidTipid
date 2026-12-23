@@ -38,6 +38,16 @@ export function productImages(p: Product): string[] {
 
 export const coverImage = (p: Product): string | undefined => productImages(p)[0]
 
+export function moveImage(images: string[], from: number, to: number): string[] {
+  if (from === to || from < 0 || to < 0 || from >= images.length || to >= images.length) return images
+  const next = [...images]
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item)
+  return next
+}
+
+export const hasSales = (p: Product): boolean => isSold(p) || soldQty(p) > 0
+
 export function applySale(p: Product, qty: number, at = Date.now()): Product {
   if (!isValidSellQty(qty, p.stock)) throw new Error('Enter a quantity between 1 and the current stock…')
   const stock = p.stock - qty
@@ -97,5 +107,5 @@ export function filterProducts(products: Product[], query: string, filter: Stock
   const q = query.trim().toLocaleLowerCase()
   return products.filter(p => !p.deletedAt
     && (!q || p.title.toLocaleLowerCase().includes(q) || p.description.toLocaleLowerCase().includes(q))
-    && (filter === 'all' || isSold(p)))
+    && (filter === 'all' || hasSales(p)))
 }

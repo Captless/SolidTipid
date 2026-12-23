@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Product } from '../domain/types'
-import { productImages } from '../domain/inventory'
+import { moveImage, productImages } from '../domain/inventory'
 import { parseMoney } from '../domain/money'
 import { readProductImage } from '../domain/photo'
 import { deleteProduct, saveProduct } from '../data/repository'
@@ -99,13 +99,18 @@ export function ProductForm({ open, onClose, notify, editing }: {
         {errors.photo && <p className="error" role="alert">{errors.photo}</p>}
         {(images.length > 0 || processingPhoto) && <div className="photo-strip">
           {images.map((src, i) => <div key={`${i}-${src.length}`} className="photo-thumb">
-            <img src={src} alt={`Photo ${i + 1} of ${images.length}`} width={64} height={64} />
+            <img src={src} alt={`Photo ${i + 1} of ${images.length}`} width={72} height={72} />
             {i === 0 && <span className="photo-cover-tag">Cover</span>}
             <button type="button" className="photo-remove" onClick={() => setImages(prev => prev.filter((_, idx) => idx !== i))} aria-label={`Remove photo ${i + 1}`}>×</button>
+            <div className="photo-move">
+              <button type="button" className="photo-move-btn" disabled={i === 0} onClick={() => setImages(prev => moveImage(prev, i, 0))} aria-label={`Use photo ${i + 1} as cover`}>«</button>
+              <button type="button" className="photo-move-btn" disabled={i === 0} onClick={() => setImages(prev => moveImage(prev, i, i - 1))} aria-label={`Move photo ${i + 1} earlier`}>‹</button>
+              <button type="button" className="photo-move-btn" disabled={i === images.length - 1} onClick={() => setImages(prev => moveImage(prev, i, i + 1))} aria-label={`Move photo ${i + 1} later`}>›</button>
+            </div>
           </div>)}
           {processingPhoto && <span className="caption">Processing photos…</span>}
         </div>}
-        {images.length > 1 && <p className="caption">First photo is used as the thumbnail.</p>}
+        {images.length > 1 && <p className="caption">First photo is the thumbnail. Use « to make any photo the cover.</p>}
       </div>
       <div className="form-grid">
         <Input id="prod-cost" label="Bought price (₱)" name="cost" inputMode="decimal" autoComplete="off" value={cost} onChange={e => setCost(e.target.value)} error={errors.cost} placeholder="0.00" />

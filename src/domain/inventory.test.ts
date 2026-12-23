@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Product } from './types'
-import { applySale, applyUndoSale, coverImage, filterProducts, isSold, isValidProduct, isValidSellQty, periodProfit, productImages, productProfit, saleEvents, soldQty } from './inventory'
+import { applySale, applyUndoSale, coverImage, filterProducts, hasSales, isSold, isValidProduct, isValidSellQty, moveImage, periodProfit, productImages, productProfit, saleEvents, soldQty } from './inventory'
 
 const product = (id: string, patch: Partial<Product> = {}): Product => ({
   id, title: id, description: '', costPrice: 10000, salePrice: 15000,
@@ -99,6 +99,27 @@ describe('inventory', () => {
     expect(filterProducts(products, '', 'all').map(p => p.id)).toEqual(['a', 'b', 'c'])
     expect(filterProducts(products, '', 'sold').map(p => p.id)).toEqual(['b', 'c'])
     expect(filterProducts(products, 'none').map(p => p.id)).toEqual([])
+  })
+
+  it('reorders images without mutating the original list', () => {
+    const images = ['a', 'b', 'c']
+    expect(moveImage(images, 2, 0)).toEqual(['c', 'a', 'b'])
+    expect(moveImage(images, 0, 1)).toEqual(['b', 'a', 'c'])
+    expect(moveImage(images, 1, 1)).toBe(images)
+    expect(moveImage(images, -1, 0)).toBe(images)
+    expect(moveImage(images, 0, 3)).toBe(images)
+    expect(images).toEqual(['a', 'b', 'c'])
+  })
+
+  it('treats partially sold products as sold for filtering but not for badges', () => {
+    const partial = applySale(product('partial', { stock: 12 }), 1, 10)
+    expect(isSold(partial)).toBe(false)
+    expect(hasSales(partial)).toBe(true)
+    expect(filterProducts([partial], '', 'sold').map(p => p.id)).toEqual(['partial'])
+    expect(filterProducts([partial], '', 'all').map(p => p.id)).toEqual(['partial'])
+    const done = applySale(partial, 11, 20)
+    expect(hasSales(done)).toBe(true)
+    expect(hasSales(product('fresh'))).toBe(false)
   })
 
   it('uses first uploaded image as cover and falls back to legacy image', () => {

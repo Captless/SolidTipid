@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useData } from '../data/useData'
 import { sellProduct, undoSale } from '../data/repository'
-import { coverImage, filterProducts, isSold, periodProfit, productProfit, soldQty, type ProfitPeriod, type StockFilter } from '../domain/inventory'
+import { coverImage, filterProducts, hasSales, isSold, periodProfit, productProfit, soldQty, type ProfitPeriod, type StockFilter } from '../domain/inventory'
 import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { syncNow } from '../sync/client'
@@ -12,7 +12,6 @@ import { SellSheet } from '../components/SellSheet'
 import { Loading } from './common'
 
 const params = () => new URLSearchParams(location.search)
-const read = (k: string) => params().get(k) ?? ''
 const readFilter = (): StockFilter => params().get('status') === 'sold' ? 'sold' : 'all'
 const readPeriod = (): ProfitPeriod => {
   const value = params().get('profit')
@@ -27,7 +26,7 @@ const profitOptions: { value: ProfitPeriod; label: string }[] = [
 
 export function Inventory({ notify }: { notify: (m: string) => void }) {
   const data = useData()
-  const [query, setQuery] = useState(read('q'))
+  const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<StockFilter>(readFilter)
   const [period, setPeriod] = useState<ProfitPeriod>(readPeriod)
   const [adding, setAdding] = useState(false)
@@ -44,7 +43,6 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
 
   useEffect(() => {
     const onPop = () => {
-      setQuery(read('q'))
       setFilter(readFilter())
       setPeriod(readPeriod())
     }
@@ -54,7 +52,6 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
 
   function changeQuery(value: string) {
     setQuery(value)
-    sync({ q: value })
   }
 
   function changeFilter(value: StockFilter) {
@@ -95,7 +92,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   if (!data) return <Loading />
   const { products } = data
   const visible = filterProducts(products, query, filter)
-  const sold = products.filter(isSold).length
+  const sold = products.filter(hasSales).length
   const hasFilters = !!query.trim() || filter !== 'all'
   const empty = products.length === 0
     ? 'No products yet. Add one with + Product.'
