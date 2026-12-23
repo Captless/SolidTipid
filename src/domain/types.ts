@@ -6,31 +6,18 @@ export interface Setting {
   value: unknown
 }
 
-export interface Category {
+export interface Product {
   id: ID
-  name: string
-  createdAt: Timestamp
-  updatedAt: Timestamp
-  deletedAt?: Timestamp
-}
-
-export interface Expense {
-  id: ID
+  title: string
   description: string
-  amount: number
-  categoryId?: ID
-  categoryName?: string
-  date: Timestamp
+  image?: string
+  costPrice: number
+  salePrice: number
+  stock: number
+  soldAt?: Timestamp
   createdAt: Timestamp
   updatedAt: Timestamp
   deletedAt?: Timestamp
-}
-
-export interface PurchaseDetail {
-  transactionId: ID
-  originalPrice: number
-  purchasePrice: number
-  store?: string
 }
 
 export interface SyncConfig {
@@ -51,7 +38,5 @@ export interface SyncSnapshot {
   format: 1
   deviceId: ID
   savedAt: Timestamp
-  categories: Category[]
-  transactions: Expense[]
-  purchaseDetails: PurchaseDetail[]
+  products: Product[]
 }

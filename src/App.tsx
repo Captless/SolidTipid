@@ -2,25 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clearAllData, exportData, importData, type Backup } from './data/repository'
 import { useData } from './data/useData'
 import { Button, Choice, Refresh, Sheet, Toast } from './components/ui'
-import { CategoryManager } from './components/CategoryManager'
 import { SyncSheet } from './components/SyncSheet'
-import { Home } from './screens/Home'
-import { Records } from './screens/Records'
+import { Inventory } from './screens/Inventory'
 import { Settings } from './screens/Settings'
 import { syncNow } from './sync/client'
-import { formatMonth } from './domain/money'
 
-type Tab = 'home' | 'records' | 'settings'
+type Tab = 'inventory' | 'settings'
 const tabs: { value: Tab; label: string }[] = [
-  { value: 'home', label: 'Home' },
-  { value: 'records', label: 'Records' },
+  { value: 'inventory', label: 'Inventory' },
   { value: 'settings', label: 'Settings' },
 ]
-const readTab = (): Tab => {
-  const value = location.hash.slice(1)
-  return value === 'records' || value === 'settings' ? value : 'home'
-}
-type Panel = 'sync' | 'categories' | 'backup' | 'clear' | null
+const readTab = (): Tab => location.hash.slice(1) === 'settings' ? 'settings' : 'inventory'
+type Panel = 'sync' | 'backup' | 'clear' | null
 
 export default function App() {
   const [tab, setTab] = useState<Tab>(readTab)
@@ -36,9 +29,7 @@ export default function App() {
   const data = useData()
   const dataSignature = useMemo(() => {
     if (!data) return ''
-    const key = <T extends object,>(items: T[], id: (item: T) => string) =>
-      items.map(item => `${id(item)}:${'updatedAt' in item && typeof item.updatedAt === 'number' ? item.updatedAt : 0}`).sort().join(',')
-    return [key(data.categories, item => item.id), key(data.records, item => item.id), key(data.purchaseDetails, item => item.transactionId)].join('|')
+    return data.products.map(p => `${p.id}:${p.updatedAt}`).sort().join(',')
   }, [data])
   const lastSignature = useRef('')
 
@@ -77,10 +68,6 @@ export default function App() {
 
   function closeAll() { setPanel(null); setError(''); setConfirmClear(false); setPendingFile(null); setConfirmReplace(false) }
   function openPanel(next: Exclude<Panel, null>) { setError(''); setConfirmClear(false); setPendingFile(null); setConfirmReplace(false); setPanel(next) }
-  function openSync() { openPanel('sync') }
-  function openCategories() { openPanel('categories') }
-  function openBackup() { openPanel('backup') }
-  function openClear() { openPanel('clear') }
 
   async function doExport() {
     const backup = await exportData()
@@ -106,29 +93,27 @@ export default function App() {
     <a className="skip-link" href="#main">Skip to content</a>
     <main id="main" className="app" tabIndex={-1}>
       <header className="app-bar">
-        <p className="caption">{formatMonth(Date.now())}</p>
+        <h1 className="app-brand">SolidTipid</h1>
         <div className="sync-control">
           <Button variant="text" onClick={resync} disabled={syncing} aria-label={syncing ? 'Syncing…' : 'Resync'} aria-busy={syncing}><Refresh spinning={syncing} /></Button>
           <span className="sync-status" aria-live="polite">{syncing ? 'syncing…' : data?.sync ? (data.sync.lastSyncAt ? 'synced' : 'not synced') : 'sync off'}</span>
         </div>
       </header>
-      {tab === 'home' && <Home notify={notify} />}
-      {tab === 'records' && <Records notify={notify} />}
-      {tab === 'settings' && <Settings onSync={openSync} onCategories={openCategories} onBackup={openBackup} onClear={openClear} />}
+      {tab === 'inventory' && <Inventory notify={notify} />}
+      {tab === 'settings' && <Settings onSync={() => openPanel('sync')} onBackup={() => openPanel('backup')} onClear={() => openPanel('clear')} />}
     </main>
     <nav className="nav" aria-label="Primary">
       {tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}
     </nav>
     <Toast message={toast} />
     <SyncSheet open={panel === 'sync'} onClose={closeAll} notify={notify} syncing={syncing} />
-    <CategoryManager open={panel === 'categories'} onClose={closeAll} notify={notify} />
     <Sheet open={panel === 'backup'} onClose={closeAll} title="Backup & restore">
       <div className="form">
         <p className="settings-lead">Export a copy, or restore from a file.</p>
         <div className="settings-block">
           <div className="settings-actions"><Button variant="text" onClick={doExport}>Export backup</Button></div>
           <Choice label="Restore mode" value={mode} options={[{ value: 'merge', label: 'Merge' }, { value: 'replace', label: 'Replace' }]} onChange={v => { setMode(v); setConfirmReplace(false) }} />
-          <p className="caption">{mode === 'merge' ? 'Merge adds records.' : 'Replace clears first.'}</p>
+          <p className="caption">{mode === 'merge' ? 'Merge adds products.' : 'Replace clears first.'}</p>
           <div className="field"><label htmlFor="backup-file">Backup file (.json)</label><input id="backup-file" className="control" type="file" accept="application/json,.json" onChange={e => { setPendingFile(e.target.files?.[0] ?? null); setConfirmReplace(false); setError('') }} /></div>
           <div className="settings-actions"><Button onClick={doRestore} disabled={!pendingFile}>{confirmReplace ? 'Confirm replace' : 'Restore backup'}</Button></div>
           {error && <p className="error" role="alert">{error}</p>}
@@ -137,7 +122,7 @@ export default function App() {
     </Sheet>
     <Sheet open={panel === 'clear'} onClose={closeAll} title="Clear data">
       <div className="form">
-        <p className="settings-lead">This permanently deletes all categories, expenses, and purchase records. Cannot be undone.</p>
+        <p className="settings-lead">This permanently deletes all products. Cannot be undone.</p>
         <div className="settings-block">
           <div className="settings-actions"><Button variant="text" onClick={doClear}>{confirmClear ? 'Confirm clear data' : 'Clear data'}</Button></div>
           {error && <p className="error" role="alert">{error}</p>}
