@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useData } from '../data/useData'
 import { sellProduct, undoSale } from '../data/repository'
-import { coverImage, filterProducts, hasSales, isSold, periodProfit, productProfit, soldQty, type ProfitPeriod, type StockFilter } from '../domain/inventory'
+import { coverImage, filterProducts, hasSales, isSold, periodProfit, productProfit, saleEvents, soldQty, type ProfitPeriod, type StockFilter } from '../domain/inventory'
 import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { syncNow } from '../sync/client'
-import { Button, Choice } from '../components/ui'
+import { Button, Choice, ConfirmSheet } from '../components/ui'
 import { BulkSellSheet } from '../components/BulkSellSheet'
 import { ImagePreview } from '../components/ImagePreview'
 import { ProductForm } from '../components/ProductForm'
@@ -64,6 +64,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [undoing, setUndoing] = useState<Product | null>(null)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [previewing, setPreviewing] = useState<Product | null>(null)
@@ -104,6 +105,19 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
     try { localStorage.setItem(VIEW_KEY, value) } catch { /* storage unavailable */ }
   }
 
+  async function confirmUndo() {
+    if (!undoing) return
+    setBusyId(undoing.id)
+    try {
+      await undoSale(undoing.id)
+      notify('Sale undone…')
+      setUndoing(null)
+      void syncNow()
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   function toggleSelect(id: string) {
     setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
   }
@@ -116,14 +130,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   async function handleSale(product: Product) {
     if (busyId) return
     if (isSold(product)) {
-      setBusyId(product.id)
-      try {
-        await undoSale(product.id)
-        notify('Sale undone…')
-        void syncNow()
-      } finally {
-        setBusyId(null)
-      }
+      setUndoing(product)
     } else if (product.stock > 1) {
       setSelling(product)
     } else {
@@ -148,6 +155,9 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
     : hasFilters ? 'No matching products.' : 'No products yet.'
   const profit = periodProfit(products, period)
   const periodLabel = profitOptions.find(o => o.value === period)?.label ?? 'All time'
+  const undoEvents = undoing ? saleEvents(undoing) : []
+  const undoQty = undoEvents[undoEvents.length - 1]?.qty ?? 1
+  const undoThumb = undoing ? coverImage(undoing) : undefined
 
   return <>
     <div className="page-head"><h1>Inventory</h1><Button onClick={() => setAdding(true)}>+ Product</Button></div>
@@ -242,6 +252,20 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
         {hasFilters && <Button variant="text" onClick={() => { changeQuery(''); changeFilter('all') }}>Clear filters</Button>}
       </div>}
     </section>
+    <ConfirmSheet open={!!undoing} onClose={() => setUndoing(null)} title="Undo sale" confirmLabel="Undo sale" onConfirm={() => void confirmUndo()} loading={!!undoing && busyId === undoing.id}>
+      {undoing && <>
+        <div className="sell-product">
+          <div className="sell-thumb" aria-hidden="true">
+            {undoThumb ? <img src={undoThumb} alt="" width={56} height={56} /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>}
+          </div>
+          <div className="sell-product-info">
+            <p className="sell-product-title">{undoing.title}</p>
+            <p className="caption">Stock {undoing.stock} · Sold {soldQty(undoing)}</p>
+          </div>
+        </div>
+        <p className="caption">This restores the last sale ({undoQty} unit{undoQty === 1 ? '' : 's'}) to stock and clears the sold status.</p>
+      </>}
+    </ConfirmSheet>
     <BulkSellSheet products={bulkOpen ? products.filter(p => selected.includes(p.id) && p.stock > 0) : null} onClose={() => { setBulkOpen(false); exitSelect() }} notify={notify} />
     <ImagePreview product={previewing} onClose={() => setPreviewing(null)} onEdit={() => { const p = previewing; setPreviewing(null); setEditing(p) }} />
     <ProductForm key={editing?.id ?? 'new'} open={adding || !!editing} onClose={() => { setAdding(false); setEditing(null) }} notify={notify} editing={editing ?? undefined} />

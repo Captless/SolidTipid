@@ -77,6 +77,7 @@ textarea.control { min-height: 92px; resize: vertical; }
 .stepper-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .stepper-input { text-align: center; font-weight: var(--fw-medium); }
 .sell-summary { display: grid; gap: 4px; padding: 12px; background: var(--surface-soft); border-radius: 10px; }
+.confirm-body { display: grid; gap: 12px; }
 .sell-summary strong { color: var(--text); font-size: var(--fs-strong); }
 .sell-note { color: var(--muted); }
 

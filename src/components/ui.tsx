@@ -74,6 +74,26 @@ export function Sheet({ open, onClose, title, meta, children }: { open: boolean;
   </>
 }
 
+export function ConfirmSheet({ open, onClose, title, confirmLabel, onConfirm, loading, children }: {
+  open: boolean
+  onClose: () => void
+  title: string
+  confirmLabel: string
+  onConfirm: () => void
+  loading?: boolean
+  children: ReactNode
+}) {
+  return <Sheet open={open} onClose={onClose} title={title}>
+    <div className="form">
+      <div className="confirm-body">{children}</div>
+      <div className="form-actions">
+        <Button variant="text" onClick={onClose}>Cancel</Button>
+        <Button onClick={onConfirm} loading={loading}>{confirmLabel}</Button>
+      </div>
+    </div>
+  </Sheet>
+}
+
 export function Toast({ message }: { message: string | null }) {
   return <div className="toast" role="status" aria-live="polite">{message}</div>
 }
