@@ -127,9 +127,7 @@ textarea.control { min-height: 92px; resize: vertical; }
 .product-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .product-badges--start { justify-content: flex-start; margin-top: 2px; }
 
-.list-heading-actions { display: flex; align-items: center; gap: 8px; }
-.select-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 14px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); }
-.select-bar-actions { display: flex; align-items: center; gap: 6px; }
+.list-heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .select-mark { position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: rgb(50 35 25 / 0.35); color: #fff; }
 .select-mark svg { width: 16px; height: 16px; }
 .product-poster.is-checked .select-mark { background: var(--accent); }

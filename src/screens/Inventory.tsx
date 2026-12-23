@@ -173,20 +173,18 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
       <div className="list-heading">
         <h2>Products · {visible.length}</h2>
         <div className="list-heading-actions">
-          <Choice<ViewMode> label="Product view" value={view} options={[
-            { value: 'grid', label: 'Grid' },
-            { value: 'list', label: 'List' },
-          ]} onChange={changeView} />
-          {!selecting && <Button variant="text" onClick={() => setSelecting(true)}>Select</Button>}
+          {selecting ? <>
+            <Button variant="text" onClick={exitSelect}>Cancel</Button>
+            <Button onClick={() => setBulkOpen(true)} disabled={!selected.length}>Sell selected</Button>
+          </> : <>
+            <Choice<ViewMode> label="Product view" value={view} options={[
+              { value: 'grid', label: 'Grid' },
+              { value: 'list', label: 'List' },
+            ]} onChange={changeView} />
+            <Button variant="text" onClick={() => setSelecting(true)}>Select</Button>
+          </>}
         </div>
       </div>
-      {selecting && <div className="select-bar" role="region" aria-label="Bulk selection">
-        <p className="caption"><strong className="tabular">{selected.length}</strong> selected</p>
-        <div className="select-bar-actions">
-          <Button variant="text" onClick={exitSelect}>Cancel</Button>
-          <Button onClick={() => setBulkOpen(true)} disabled={!selected.length}>Sell selected</Button>
-        </div>
-      </div>}
       {visible.length > 0 ? <ul className={view === 'grid' ? 'product-grid' : 'product-list'}>
         {visible.map(p => {
           const soldOut = isSold(p)
