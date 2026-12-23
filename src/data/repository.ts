@@ -33,7 +33,7 @@ export async function saveProduct(input: ProductInput, id?: string) {
     costPrice: input.costPrice,
     salePrice: input.salePrice,
     stock: input.stock,
-    soldAt: input.stock === 0 ? (existing?.soldAt ?? t) : undefined,
+    soldAt: existing ? existing.soldAt : (input.stock === 0 ? t : undefined),
     createdAt: existing?.createdAt ?? t,
     updatedAt: t,
   }
@@ -41,12 +41,11 @@ export async function saveProduct(input: ProductInput, id?: string) {
   return product
 }
 
-export async function sellProduct(id: string) {
+export async function setProductSold(id: string, sold: boolean) {
   const product = await db.products.get(id)
-  if (!product || product.deletedAt || product.stock <= 0) return
+  if (!product || product.deletedAt) return
   const t = now()
-  const stock = product.stock - 1
-  await db.products.update(id, { stock, soldAt: stock === 0 ? t : undefined, updatedAt: t })
+  await db.products.update(id, { soldAt: sold ? t : undefined, updatedAt: t })
 }
 
 export async function deleteProduct(id: string) {

@@ -53,5 +53,6 @@ button { cursor: pointer; touch-action: manipulation; border: 0; background: non
   .list-section { margin-top: 10px; min-height: 96px; }
   .list-heading { margin-bottom: 6px; }
   .surface { padding: 12px; gap: 4px; }
-  .row, .product-row { padding: 10px 0; }
+  .row { padding: 10px 0; }
+  .product-card-body { padding: 8px; }
 }

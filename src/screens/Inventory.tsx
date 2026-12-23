@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useData } from '../data/useData'
-import { sellProduct } from '../data/repository'
+import { setProductSold } from '../data/repository'
 import { filterProducts, isSold, productProfit, type StockFilter } from '../domain/inventory'
 import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { syncNow } from '../sync/client'
-import { Button, Choice, Input, ListSection } from '../components/ui'
+import { Button, Choice, Input } from '../components/ui'
 import { ProductForm } from '../components/ProductForm'
 import { Loading } from './common'
 
@@ -17,7 +17,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   const [filter, setFilter] = useState<StockFilter>('all')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
-  const [sellingId, setSellingId] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   function sync(patch: Record<string, string>) {
     const p = new URLSearchParams(location.search)
@@ -25,15 +25,16 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
     history.replaceState(null, '', `?${p.toString()}${location.hash}`)
   }
 
-  async function markSold(product: Product) {
-    if (product.stock <= 0 || sellingId) return
-    setSellingId(product.id)
+  async function toggleSold(product: Product) {
+    const next = !isSold(product)
+    if (busyId) return
+    setBusyId(product.id)
     try {
-      await sellProduct(product.id)
-      notify(product.stock === 1 ? 'Product sold…' : '1 unit sold…')
+      await setProductSold(product.id, next)
+      notify(next ? 'Marked as sold…' : 'Marked as available…')
       void syncNow()
     } finally {
-      setSellingId(null)
+      setBusyId(null)
     }
   }
 
@@ -57,35 +58,38 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
       ]} onChange={setFilter} />
       <p className="caption inventory-meta">{products.length} products · {inStock} in stock · {sold} sold</p>
     </div>
-    <ListSection title={`Products · ${visible.length}`} empty={empty}>
-      {visible.map(p => {
-        const soldOut = isSold(p)
-        const profit = productProfit(p)
-        return <li key={p.id} className={`product-row${soldOut ? ' product-row--sold' : ''}`}>
-          <button type="button" className="product-thumb-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>
-            {p.image
-              ? <img className="product-thumb" src={p.image} alt="" />
-              : <span className="product-thumb product-thumb--empty" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
-              </span>}
-            {soldOut && <span className="sold-badge">SOLD</span>}
-          </button>
-          <div className="product-info">
-            <button type="button" className="product-name truncate" onClick={() => setEditing(p)}>{p.title}</button>
-            <p className="caption product-desc">{p.description || 'No description'}</p>
-            <p className="caption product-prices">
-              <span>Bought <strong className="tabular">{formatMoney(p.costPrice)}</strong></span>
-              <span>Sale <strong className="tabular">{formatMoney(p.salePrice)}</strong></span>
-              <span className={profit >= 0 ? 'positive' : 'negative'}>{profit >= 0 ? '+' : '-'}{formatMoney(Math.abs(profit))}</span>
-            </p>
-          </div>
-          <div className="product-side">
-            <span className="stock-pill">Stock {p.stock}</span>
-            <Button className="btn--sell" onClick={() => void markSold(p)} disabled={p.stock === 0 || sellingId === p.id}>SOLD</Button>
-          </div>
-        </li>
-      })}
-    </ListSection>
+    <section className="list-section">
+      <div className="list-heading"><h2>Products · {visible.length}</h2></div>
+      {visible.length > 0 ? <ul className="product-grid">
+        {visible.map(p => {
+          const soldOut = isSold(p)
+          const profit = productProfit(p)
+          return <li key={p.id} className={`product-card${soldOut ? ' product-card--sold' : ''}`}>
+            <button type="button" className="product-poster" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>
+              {p.image
+                ? <img className="product-poster-img" src={p.image} alt="" />
+                : <span className="product-poster-empty" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
+                </span>}
+              {soldOut && <span className="sold-badge">SOLD</span>}
+            </button>
+            <div className="product-card-body">
+              <button type="button" className="product-name" onClick={() => setEditing(p)}>{p.title}</button>
+              <p className="caption product-desc">{p.description || 'No description'}</p>
+              <div className="product-lines">
+                <div className="product-line"><span>Bought</span><strong className="tabular">{formatMoney(p.costPrice)}</strong></div>
+                <div className="product-line"><span>Sale</span><strong className="tabular">{formatMoney(p.salePrice)}</strong></div>
+                <div className="product-line"><span>Profit</span><strong className={`tabular ${profit >= 0 ? 'positive' : 'negative'}`}>{profit >= 0 ? '+' : '-'}{formatMoney(Math.abs(profit))}</strong></div>
+              </div>
+              <div className="product-card-foot">
+                <span className="stock-pill">Stock {p.stock}</span>
+                <Button className="btn--sell" variant={soldOut ? 'text' : 'primary'} onClick={() => void toggleSold(p)} disabled={busyId === p.id}>{soldOut ? 'Undo sold' : 'SOLD'}</Button>
+              </div>
+            </div>
+          </li>
+        })}
+      </ul> : <p className="empty">{empty}</p>}
+    </section>
     <ProductForm key={editing?.id ?? 'new'} open={adding || !!editing} onClose={() => { setAdding(false); setEditing(null) }} notify={notify} editing={editing ?? undefined} />
   </>
 }
