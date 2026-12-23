@@ -6,6 +6,7 @@ import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { syncNow } from '../sync/client'
 import { Button, Choice } from '../components/ui'
+import { BulkSellSheet } from '../components/BulkSellSheet'
 import { ImagePreview } from '../components/ImagePreview'
 import { ProductForm } from '../components/ProductForm'
 import { SellSheet } from '../components/SellSheet'
@@ -17,7 +18,11 @@ const readView = (): ViewMode => {
   try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid' } catch { return 'grid' }
 }
 
-function ProductPoster({ product, onPreview }: { product: Product; onPreview: () => void }) {
+function ProductPoster({ product, onPreview, select }: {
+  product: Product
+  onPreview: () => void
+  select?: { checked: boolean; onToggle: () => void } | null
+}) {
   const thumb = coverImage(product)
   const soldOut = isSold(product)
   const inner = <>
@@ -28,6 +33,10 @@ function ProductPoster({ product, onPreview }: { product: Product; onPreview: ()
       </span>}
     {soldOut && <span className="sold-badge">SOLD</span>}
   </>
+  if (select !== undefined) return <button type="button" className={`product-poster${select?.checked ? ' is-checked' : ''}`} onClick={select?.onToggle} disabled={!select} aria-pressed={select?.checked} aria-label={`Select ${product.title}`}>
+    {inner}
+    {select && <span className="select-mark" aria-hidden="true">{select.checked && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}</span>}
+  </button>
   return thumb
     ? <button type="button" className="product-poster" onClick={onPreview} aria-label={`Preview photo of ${product.title}`}>{inner}</button>
     : <div className="product-poster product-poster--static">{inner}</div>
@@ -52,6 +61,9 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   const [filter, setFilter] = useState<StockFilter>(readFilter)
   const [period, setPeriod] = useState<ProfitPeriod>(readPeriod)
   const [view, setView] = useState<ViewMode>(readView)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<string[]>([])
+  const [bulkOpen, setBulkOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [previewing, setPreviewing] = useState<Product | null>(null)
@@ -90,6 +102,15 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   function changeView(value: ViewMode) {
     setView(value)
     try { localStorage.setItem(VIEW_KEY, value) } catch { /* storage unavailable */ }
+  }
+
+  function toggleSelect(id: string) {
+    setSelected(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  }
+
+  function exitSelect() {
+    setSelecting(false)
+    setSelected([])
   }
 
   async function handleSale(product: Product) {
@@ -151,11 +172,21 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
     <section className="list-section">
       <div className="list-heading">
         <h2>Products · {visible.length}</h2>
-        <Choice<ViewMode> label="Product view" value={view} options={[
-          { value: 'grid', label: 'Grid' },
-          { value: 'list', label: 'List' },
-        ]} onChange={changeView} />
+        <div className="list-heading-actions">
+          <Choice<ViewMode> label="Product view" value={view} options={[
+            { value: 'grid', label: 'Grid' },
+            { value: 'list', label: 'List' },
+          ]} onChange={changeView} />
+          {!selecting && <Button variant="text" onClick={() => setSelecting(true)}>Select</Button>}
+        </div>
       </div>
+      {selecting && <div className="select-bar" role="region" aria-label="Bulk selection">
+        <p className="caption"><strong className="tabular">{selected.length}</strong> selected</p>
+        <div className="select-bar-actions">
+          <Button variant="text" onClick={exitSelect}>Cancel</Button>
+          <Button onClick={() => setBulkOpen(true)} disabled={!selected.length}>Sell selected</Button>
+        </div>
+      </div>}
       {visible.length > 0 ? <ul className={view === 'grid' ? 'product-grid' : 'product-list'}>
         {visible.map(p => {
           const soldOut = isSold(p)
@@ -164,10 +195,15 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
           const profitClass = `tabular ${itemProfit >= 0 ? 'positive' : 'negative'}`
           const profitText = `${itemProfit >= 0 ? '+' : '-'}${formatMoney(Math.abs(itemProfit))}`
           const sellButton = <Button className="btn--sell" variant={soldOut ? 'text' : 'primary'} onClick={() => void handleSale(p)} disabled={busyId === p.id}>{soldOut ? 'Undo sale' : 'SOLD'}</Button>
-          if (view === 'list') return <li key={p.id} className={`product-row${soldOut ? ' product-row--sold' : ''}`}>
-            <ProductPoster product={p} onPreview={() => setPreviewing(p)} />
+          const checked = selected.includes(p.id)
+          const selectProps = selecting ? (soldOut ? null : { checked, onToggle: () => toggleSelect(p.id) }) : undefined
+          const titleButton = selecting
+            ? <span className="product-name-text">{p.title}</span>
+            : <button type="button" className="product-name-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>{p.title}</button>
+          if (view === 'list') return <li key={p.id} className={`product-row${soldOut ? ' product-row--sold' : ''}${checked ? ' is-selected' : ''}${selecting ? ' is-selecting' : ''}`}>
+            <ProductPoster product={p} onPreview={() => setPreviewing(p)} select={selectProps} />
             <div className="product-row-main">
-              <h3 className="product-name"><button type="button" className="product-name-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>{p.title}</button></h3>
+              <h3 className="product-name">{titleButton}</h3>
               <p className="caption product-desc">{p.description || 'No description'}</p>
               <div className="product-badges product-badges--start">
                 {soldCount > 0 && <span className="sold-count-pill">Sold {soldCount}</span>}
@@ -180,13 +216,13 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
                 <span className="caption">Sale <strong className="tabular">{formatMoney(p.salePrice)}</strong></span>
                 <span className="caption">Profit <strong className={profitClass}>{profitText}</strong></span>
               </div>
-              {sellButton}
+              {!selecting && sellButton}
             </div>
           </li>
-          return <li key={p.id} className={`product-card${soldOut ? ' product-card--sold' : ''}`}>
-            <ProductPoster product={p} onPreview={() => setPreviewing(p)} />
+          return <li key={p.id} className={`product-card${soldOut ? ' product-card--sold' : ''}${checked ? ' is-selected' : ''}${selecting ? ' is-selecting' : ''}`}>
+            <ProductPoster product={p} onPreview={() => setPreviewing(p)} select={selectProps} />
             <div className="product-card-body">
-              <h3 className="product-name"><button type="button" className="product-name-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>{p.title}</button></h3>
+              <h3 className="product-name">{titleButton}</h3>
               <p className="caption product-desc">{p.description || 'No description'}</p>
               <div className="product-lines">
                 <div className="product-line"><span>Bought</span><strong className="tabular">{formatMoney(p.costPrice)}</strong></div>
@@ -198,7 +234,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
                   {soldCount > 0 && <span className="sold-count-pill">Sold {soldCount}</span>}
                   <span className="stock-pill">Stock {p.stock}</span>
                 </div>
-                {sellButton}
+                {!selecting && sellButton}
               </div>
             </div>
           </li>
@@ -208,6 +244,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
         {hasFilters && <Button variant="text" onClick={() => { changeQuery(''); changeFilter('all') }}>Clear filters</Button>}
       </div>}
     </section>
+    <BulkSellSheet products={bulkOpen ? products.filter(p => selected.includes(p.id) && p.stock > 0) : null} onClose={() => { setBulkOpen(false); exitSelect() }} notify={notify} />
     <ImagePreview product={previewing} onClose={() => setPreviewing(null)} onEdit={() => { const p = previewing; setPreviewing(null); setEditing(p) }} />
     <ProductForm key={editing?.id ?? 'new'} open={adding || !!editing} onClose={() => { setAdding(false); setEditing(null) }} notify={notify} editing={editing ?? undefined} />
     <SellSheet product={selling} onClose={() => setSelling(null)} notify={notify} />

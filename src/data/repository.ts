@@ -53,6 +53,20 @@ export async function sellProduct(id: string, qty: number) {
   await db.products.put(applySale(product, qty))
 }
 
+export async function sellProducts(items: { id: string; qty: number }[]): Promise<number> {
+  let count = 0
+  await db.transaction('rw', db.products, async () => {
+    const t = now()
+    for (const item of items) {
+      const product = await db.products.get(item.id)
+      if (!product || product.deletedAt) throw new Error('Product not found…')
+      await db.products.put(applySale(product, item.qty, t))
+      count++
+    }
+  })
+  return count
+}
+
 export async function undoSale(id: string) {
   const product = await db.products.get(id)
   if (!product || product.deletedAt || !isSold(product)) return

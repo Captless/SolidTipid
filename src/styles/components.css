@@ -127,6 +127,25 @@ textarea.control { min-height: 92px; resize: vertical; }
 .product-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .product-badges--start { justify-content: flex-start; margin-top: 2px; }
 
+.list-heading-actions { display: flex; align-items: center; gap: 8px; }
+.select-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 14px; margin-bottom: 10px; background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); }
+.select-bar-actions { display: flex; align-items: center; gap: 6px; }
+.select-mark { position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #fff; background: rgb(50 35 25 / 0.35); color: #fff; }
+.select-mark svg { width: 16px; height: 16px; }
+.product-poster.is-checked .select-mark { background: var(--accent); }
+.product-card.is-selected, .product-row.is-selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.product-name-btn:disabled { color: var(--muted); cursor: not-allowed; }
+.bulk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 50dvh; overflow-y: auto; }
+.bulk-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px; background: var(--surface-soft); border-radius: 10px; }
+.bulk-info { display: grid; gap: 2px; min-width: 0; }
+.stepper--compact { gap: 4px; }
+.stepper--compact .stepper-btn { width: 36px; height: 36px; }
+.stepper--compact .stepper-input { width: 56px; padding: 8px 4px; }
+@media (max-width: 559px) {
+  .bulk-row { grid-template-columns: auto minmax(0, 1fr); }
+  .bulk-row .stepper--compact { grid-column: 1 / -1; justify-content: flex-end; }
+}
+
 .product-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; align-content: start; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .product-list::-webkit-scrollbar { width: 6px; }
 .product-list::-webkit-scrollbar-track { background: transparent; }
