@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Product } from '../domain/types'
 import { moveImage, productImages } from '../domain/inventory'
 import { parseMoney } from '../domain/money'
@@ -23,10 +23,14 @@ export function ProductForm({ open, onClose, notify, editing }: {
   const [saving, setSaving] = useState(false)
   const [processingPhoto, setProcessingPhoto] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null)
+  const [photoNote, setPhotoNote] = useState('')
+  const dragRef = useRef<{ from: number; pointerId: number; startX: number; startY: number; active: boolean } | null>(null)
+  const thumbRefs = useRef<(HTMLDivElement | null)[]>([])
 
   useEffect(() => {
     if (!open) return
-    setErrors({}); setConfirmDelete(false)
+    setErrors({}); setConfirmDelete(false); setPhotoNote(''); setDrag(null); dragRef.current = null
     if (editing) {
       setTitle(editing.title)
       setDescription(editing.description)
@@ -57,6 +61,62 @@ export function ProductForm({ open, onClose, notify, editing }: {
     } finally {
       setProcessingPhoto(false)
     }
+  }
+
+  function photoTarget(clientX: number, clientY: number, fallback: number) {
+    let best = fallback
+    let bestDist = Infinity
+    thumbRefs.current.forEach((el, idx) => {
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const dx = clientX - (r.left + r.width / 2)
+      const dy = clientY - (r.top + r.height / 2)
+      const dist = dx * dx + dy * dy
+      if (dist < bestDist) { bestDist = dist; best = idx }
+    })
+    return best
+  }
+
+  function startDrag(e: React.PointerEvent<HTMLDivElement>, i: number) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if ((e.target as HTMLElement).closest('.photo-remove')) return
+    dragRef.current = { from: i, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false }
+  }
+
+  function moveDrag(e: React.PointerEvent<HTMLDivElement>) {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+    if (!d.active) {
+      if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) < 4) return
+      d.active = true
+      try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
+    }
+    const over = photoTarget(e.clientX, e.clientY, d.from)
+    setDrag(prev => prev && prev.from === d.from && prev.over === over ? prev : { from: d.from, over })
+  }
+
+  function endDrag(e: React.PointerEvent<HTMLDivElement>, cancelled = false) {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+    dragRef.current = null
+    if (d.active && !cancelled) {
+      const over = photoTarget(e.clientX, e.clientY, d.from)
+      if (over !== d.from) {
+        setImages(prev => moveImage(prev, d.from, over))
+        setPhotoNote(`Photo ${d.from + 1} moved to position ${over + 1}${over === 0 ? ', now the cover' : ''}.`)
+        requestAnimationFrame(() => thumbRefs.current[over]?.focus())
+      }
+    }
+    setDrag(null)
+  }
+
+  function moveByKey(e: React.KeyboardEvent<HTMLDivElement>, i: number) {
+    const to = e.key === 'ArrowLeft' ? i - 1 : e.key === 'ArrowRight' ? i + 1 : -1
+    if (to < 0 || to >= images.length) return
+    e.preventDefault()
+    setImages(prev => moveImage(prev, i, to))
+    setPhotoNote(`Photo ${i + 1} moved to position ${to + 1}${to === 0 ? ', now the cover' : ''}.`)
+    requestAnimationFrame(() => thumbRefs.current[to]?.focus())
   }
 
   async function submit(e: React.FormEvent) {
@@ -97,20 +157,27 @@ export function ProductForm({ open, onClose, notify, editing }: {
         <label htmlFor="prod-image">Product photos</label>
         <input id="prod-image" className="control photo-input" type="file" accept="image/*" multiple disabled={processingPhoto} onChange={e => { void pickPhotos(e.target.files); e.target.value = '' }} />
         {errors.photo && <p className="error" role="alert">{errors.photo}</p>}
-        {(images.length > 0 || processingPhoto) && <div className="photo-strip">
-          {images.map((src, i) => <div key={`${i}-${src.length}`} className="photo-thumb">
-            <img src={src} alt={`Photo ${i + 1} of ${images.length}`} width={72} height={72} />
+        {(images.length > 0 || processingPhoto) && <div className="photo-strip" role="list">
+          {images.map((src, i) => <div
+            key={i}
+            ref={el => { thumbRefs.current[i] = el }}
+            className={`photo-thumb${drag?.from === i ? ' is-dragging' : ''}${drag && drag.over === i && drag.over !== drag.from ? ' is-target' : ''}`}
+            role="listitem"
+            tabIndex={0}
+            aria-label={`Photo ${i + 1} of ${images.length}${i === 0 ? ', cover' : ''}. Drag to reorder or press arrow keys.`}
+            onPointerDown={e => startDrag(e, i)}
+            onPointerMove={moveDrag}
+            onPointerUp={e => endDrag(e)}
+            onPointerCancel={e => endDrag(e, true)}
+            onKeyDown={e => moveByKey(e, i)}
+          >
+            <img src={src} alt={`Photo ${i + 1} of ${images.length}`} width={72} height={72} draggable={false} />
             {i === 0 && <span className="photo-cover-tag">Cover</span>}
             <button type="button" className="photo-remove" onClick={() => setImages(prev => prev.filter((_, idx) => idx !== i))} aria-label={`Remove photo ${i + 1}`}>×</button>
-            <div className="photo-move">
-              <button type="button" className="photo-move-btn" disabled={i === 0} onClick={() => setImages(prev => moveImage(prev, i, 0))} aria-label={`Use photo ${i + 1} as cover`}>«</button>
-              <button type="button" className="photo-move-btn" disabled={i === 0} onClick={() => setImages(prev => moveImage(prev, i, i - 1))} aria-label={`Move photo ${i + 1} earlier`}>‹</button>
-              <button type="button" className="photo-move-btn" disabled={i === images.length - 1} onClick={() => setImages(prev => moveImage(prev, i, i + 1))} aria-label={`Move photo ${i + 1} later`}>›</button>
-            </div>
           </div>)}
           {processingPhoto && <span className="caption">Processing photos…</span>}
         </div>}
-        {images.length > 1 && <p className="caption">First photo is the thumbnail. Use « to make any photo the cover.</p>}
+        {images.length > 0 && <p className="caption" aria-live="polite">{photoNote || 'First photo is the thumbnail. Drag a photo to reorder.'}</p>}
       </div>
       <div className="form-grid">
         <Input id="prod-cost" label="Bought price (₱)" name="cost" inputMode="decimal" autoComplete="off" value={cost} onChange={e => setCost(e.target.value)} error={errors.cost} placeholder="0.00" />
