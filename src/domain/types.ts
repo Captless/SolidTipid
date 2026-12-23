@@ -6,6 +6,13 @@ export interface Setting {
   value: unknown
 }
 
+export interface SaleEvent {
+  qty: number
+  salePrice: number
+  costPrice: number
+  soldAt: Timestamp
+}
+
 export interface Product {
   id: ID
   title: string
@@ -17,6 +24,7 @@ export interface Product {
   soldAt?: Timestamp
   lastSaleQty?: number
   lastSaleAt?: Timestamp
+  sales?: SaleEvent[]
   createdAt: Timestamp
   updatedAt: Timestamp
   deletedAt?: Timestamp

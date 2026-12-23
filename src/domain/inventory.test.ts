@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Product } from './types'
-import { applySale, applyUndoSale, filterProducts, isSold, isValidProduct, isValidSellQty, productProfit } from './inventory'
+import { applySale, applyUndoSale, filterProducts, isSold, isValidProduct, isValidSellQty, periodProfit, productProfit, saleEvents, soldQty } from './inventory'
 
 const product = (id: string, patch: Partial<Product> = {}): Product => ({
   id, title: id, description: '', costPrice: 10000, salePrice: 15000,
@@ -42,17 +42,53 @@ describe('inventory', () => {
     expect(() => applySale(final, 1, 30)).toThrow()
   })
 
-  it('undoes last sale and restores stock', () => {
-    const sold = applySale(product('p', { stock: 5 }), 2, 10)
-    const undone = applyUndoSale(sold, 20)
-    expect(undone.stock).toBe(5)
-    expect(isSold(undone)).toBe(false)
-    expect(undone.lastSaleQty).toBeUndefined()
-    const legacy = product('legacy', { stock: 0, soldAt: 5 })
-    expect(applyUndoSale(legacy, 20).stock).toBe(1)
+  it('accumulates sold units and undoes only the last sale batch', () => {
+    let p = product('p', { stock: 12 })
+    p = applySale(p, 1, 10)
+    expect(soldQty(p)).toBe(1)
+    expect(p.stock).toBe(11)
+    p = applySale(p, 3, 20)
+    expect(soldQty(p)).toBe(4)
+    expect(p.stock).toBe(8)
+    const undone = applyUndoSale(p, 30)
+    expect(undone.stock).toBe(11)
+    expect(soldQty(undone)).toBe(1)
+    const undoneAll = applyUndoSale(undone, 40)
+    expect(undoneAll.stock).toBe(12)
+    expect(soldQty(undoneAll)).toBe(0)
+    expect(undoneAll.sales).toBeUndefined()
   })
 
-  it('filters by title or description and stock status', () => {
+  it('restores stock for legacy last-sale products', () => {
+    const legacy = product('legacy', { stock: 0, soldAt: 5, lastSaleQty: 4, lastSaleAt: 5 })
+    expect(soldQty(legacy)).toBe(4)
+    expect(applyUndoSale(legacy, 20).stock).toBe(4)
+    const old = product('old', { stock: 0, soldAt: 5 })
+    expect(soldQty(old)).toBe(1)
+    expect(applyUndoSale(old, 20).stock).toBe(1)
+    const marked = product('marked', { stock: 3, soldAt: 5 })
+    expect(saleEvents(marked)).toEqual([])
+    expect(applyUndoSale(marked, 20).stock).toBe(3)
+  })
+
+  it('computes period profit from recorded sale prices and timestamps', () => {
+    const now = new Date(2026, 11, 23, 15, 0, 0).getTime()
+    const day = 86_400_000
+    const a = applySale(product('a', { stock: 4 }), 1, now - 2 * day)           // +5000
+    const b = applySale(product('b', { stock: 4 }), 2, now - 10 * day)          // +10000
+    const c = applySale(product('c', { stock: 4 }), 1, now - 40 * day)          // +5000
+    // Editing prices later must not rewrite history.
+    const edited: Product = { ...a, salePrice: 30000, costPrice: 10000 }
+    const items = [edited, b, c, { ...product('gone', { deletedAt: 1 }), sales: [{ qty: 9, salePrice: 50000, costPrice: 0, soldAt: now }] }]
+    expect(periodProfit(items, 'today', now)).toBe(0)
+    expect(periodProfit(items, '7d', now)).toBe(5000)
+    expect(periodProfit(items, 'month', now)).toBe(15000)
+    expect(periodProfit(items, 'all', now)).toBe(20000)
+    const loss = applySale(product('loss', { stock: 2, salePrice: 7000 }), 1, now)
+    expect(periodProfit([loss], 'today', now)).toBe(-3000)
+  })
+
+  it('filters by title or description and sold status only', () => {
     const products = [
       product('a', { title: 'Denim Jacket', description: 'blue vintage' }),
       product('b', { title: 'Canvas Tote', description: 'denim straps', stock: 0 }),
@@ -60,7 +96,7 @@ describe('inventory', () => {
       product('d', { title: 'Hidden', deletedAt: 9 }),
     ]
     expect(filterProducts(products, 'DENIM').map(p => p.id)).toEqual(['a', 'b'])
-    expect(filterProducts(products, '', 'in-stock').map(p => p.id)).toEqual(['a'])
+    expect(filterProducts(products, '', 'all').map(p => p.id)).toEqual(['a', 'b', 'c'])
     expect(filterProducts(products, '', 'sold').map(p => p.id)).toEqual(['b', 'c'])
     expect(filterProducts(products, 'none').map(p => p.id)).toEqual([])
   })

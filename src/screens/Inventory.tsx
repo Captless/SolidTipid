@@ -1,28 +1,38 @@
 import { useEffect, useState } from 'react'
 import { useData } from '../data/useData'
 import { sellProduct, undoSale } from '../data/repository'
-import { filterProducts, isSold, productProfit, type StockFilter } from '../domain/inventory'
+import { filterProducts, isSold, periodProfit, productProfit, soldQty, type ProfitPeriod, type StockFilter } from '../domain/inventory'
 import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { syncNow } from '../sync/client'
 import { Button, Choice } from '../components/ui'
+import { ImagePreview } from '../components/ImagePreview'
 import { ProductForm } from '../components/ProductForm'
 import { SellSheet } from '../components/SellSheet'
 import { Loading } from './common'
 
 const params = () => new URLSearchParams(location.search)
 const read = (k: string) => params().get(k) ?? ''
-const readFilter = (): StockFilter => {
-  const value = params().get('status')
-  return value === 'sold' || value === 'in-stock' ? value : 'all'
+const readFilter = (): StockFilter => params().get('status') === 'sold' ? 'sold' : 'all'
+const readPeriod = (): ProfitPeriod => {
+  const value = params().get('profit')
+  return value === 'today' || value === '7d' || value === 'month' ? value : 'all'
 }
+const profitOptions: { value: ProfitPeriod; label: string }[] = [
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: '7 days' },
+  { value: 'month', label: 'Month' },
+  { value: 'all', label: 'All time' },
+]
 
 export function Inventory({ notify }: { notify: (m: string) => void }) {
   const data = useData()
   const [query, setQuery] = useState(read('q'))
   const [filter, setFilter] = useState<StockFilter>(readFilter)
+  const [period, setPeriod] = useState<ProfitPeriod>(readPeriod)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
+  const [previewing, setPreviewing] = useState<Product | null>(null)
   const [selling, setSelling] = useState<Product | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
@@ -33,7 +43,11 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   }
 
   useEffect(() => {
-    const onPop = () => { setQuery(read('q')); setFilter(readFilter()) }
+    const onPop = () => {
+      setQuery(read('q'))
+      setFilter(readFilter())
+      setPeriod(readPeriod())
+    }
     addEventListener('popstate', onPop)
     return () => removeEventListener('popstate', onPop)
   }, [])
@@ -46,6 +60,11 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   function changeFilter(value: StockFilter) {
     setFilter(value)
     sync({ status: value === 'all' ? '' : value })
+  }
+
+  function changePeriod(value: ProfitPeriod) {
+    setPeriod(value)
+    sync({ profit: value === 'all' ? '' : value })
   }
 
   async function handleSale(product: Product) {
@@ -76,15 +95,23 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   if (!data) return <Loading />
   const { products } = data
   const visible = filterProducts(products, query, filter)
-  const inStock = products.filter(p => !isSold(p)).length
-  const sold = products.length - inStock
+  const sold = products.filter(isSold).length
   const hasFilters = !!query.trim() || filter !== 'all'
   const empty = products.length === 0
     ? 'No products yet. Add one with + Product.'
     : hasFilters ? 'No matching products.' : 'No products yet.'
+  const profit = periodProfit(products, period)
+  const periodLabel = profitOptions.find(o => o.value === period)?.label ?? 'All time'
 
   return <>
     <div className="page-head"><h1>Inventory</h1><Button onClick={() => setAdding(true)}>+ Product</Button></div>
+    <section className="surface profit-strip" aria-label="Profit tracker">
+      <div className="profit-figure">
+        <p className="caption">{periodLabel} profit</p>
+        <p className={`profit-amount tabular${profit > 0 ? ' positive' : profit < 0 ? ' negative' : ''}`} aria-live="polite">{profit > 0 ? '+' : profit < 0 ? '-' : ''}{formatMoney(Math.abs(profit))}</p>
+      </div>
+      <Choice<ProfitPeriod> label="Profit period" value={period} options={profitOptions} onChange={changePeriod} />
+    </section>
     <div className="surface surface--filters">
       <div className="field search-field">
         <label htmlFor="inv-search">Search</label>
@@ -95,36 +122,42 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
       </div>
       <Choice<StockFilter> label="Stock filter" value={filter} options={[
         { value: 'all', label: 'All' },
-        { value: 'in-stock', label: 'In stock' },
         { value: 'sold', label: 'Sold' },
       ]} onChange={changeFilter} />
-      <p className="caption inventory-meta" aria-live="polite">{products.length} product{products.length === 1 ? '' : 's'} · {inStock} in stock · {sold} sold</p>
+      <p className="caption inventory-meta" aria-live="polite">{products.length} product{products.length === 1 ? '' : 's'} · {sold} sold</p>
     </div>
     <section className="list-section">
       <div className="list-heading"><h2>Products · {visible.length}</h2></div>
       {visible.length > 0 ? <ul className="product-grid">
         {visible.map(p => {
           const soldOut = isSold(p)
-          const profit = productProfit(p)
+          const itemProfit = productProfit(p)
+          const soldCount = soldOut ? 0 : soldQty(p)
+          const poster = <>
+            {p.image
+              ? <img className="product-poster-img" src={p.image} alt="" width={320} height={240} loading="lazy" decoding="async" />
+              : <span className="product-poster-empty" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
+              </span>}
+            {soldOut && <span className="sold-badge">SOLD</span>}
+          </>
           return <li key={p.id} className={`product-card${soldOut ? ' product-card--sold' : ''}`}>
-            <button type="button" className="product-poster" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>
-              {p.image
-                ? <img className="product-poster-img" src={p.image} alt="" width={320} height={240} loading="lazy" decoding="async" />
-                : <span className="product-poster-empty" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
-                </span>}
-              {soldOut && <span className="sold-badge">SOLD</span>}
-            </button>
+            {p.image
+              ? <button type="button" className="product-poster" onClick={() => setPreviewing(p)} aria-label={`Preview photo of ${p.title}`}>{poster}</button>
+              : <div className="product-poster product-poster--static">{poster}</div>}
             <div className="product-card-body">
-              <h3 className="product-name">{p.title}</h3>
+              <h3 className="product-name"><button type="button" className="product-name-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>{p.title}</button></h3>
               <p className="caption product-desc">{p.description || 'No description'}</p>
               <div className="product-lines">
                 <div className="product-line"><span>Bought</span><strong className="tabular">{formatMoney(p.costPrice)}</strong></div>
                 <div className="product-line"><span>Sale</span><strong className="tabular">{formatMoney(p.salePrice)}</strong></div>
-                <div className="product-line"><span>Profit</span><strong className={`tabular ${profit >= 0 ? 'positive' : 'negative'}`}>{profit >= 0 ? '+' : '-'}{formatMoney(Math.abs(profit))}</strong></div>
+                <div className="product-line"><span>Profit</span><strong className={`tabular ${itemProfit >= 0 ? 'positive' : 'negative'}`}>{itemProfit >= 0 ? '+' : '-'}{formatMoney(Math.abs(itemProfit))}</strong></div>
               </div>
               <div className="product-card-foot">
-                <span className="stock-pill">Stock {p.stock}</span>
+                <div className="product-badges">
+                  {soldCount > 0 && <span className="sold-count-pill">Sold {soldCount}</span>}
+                  <span className="stock-pill">Stock {p.stock}</span>
+                </div>
                 <Button className="btn--sell" variant={soldOut ? 'text' : 'primary'} onClick={() => void handleSale(p)} disabled={busyId === p.id}>{soldOut ? 'Undo sale' : 'SOLD'}</Button>
               </div>
             </div>
@@ -135,6 +168,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
         {hasFilters && <Button variant="text" onClick={() => { changeQuery(''); changeFilter('all') }}>Clear filters</Button>}
       </div>}
     </section>
+    <ImagePreview product={previewing} onClose={() => setPreviewing(null)} onEdit={() => { const p = previewing; setPreviewing(null); setEditing(p) }} />
     <ProductForm key={editing?.id ?? 'new'} open={adding || !!editing} onClose={() => { setAdding(false); setEditing(null) }} notify={notify} editing={editing ?? undefined} />
     <SellSheet product={selling} onClose={() => setSelling(null)} notify={notify} />
   </>

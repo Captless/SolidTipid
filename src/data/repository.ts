@@ -37,6 +37,7 @@ export async function saveProduct(input: ProductInput, id?: string) {
     soldAt: restocked ? undefined : existing ? existing.soldAt : (input.stock === 0 ? t : undefined),
     lastSaleQty: restocked ? undefined : existing?.lastSaleQty,
     lastSaleAt: restocked ? undefined : existing?.lastSaleAt,
+    sales: existing?.sales,
     createdAt: existing?.createdAt ?? t,
     updatedAt: t,
   }
