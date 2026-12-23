@@ -31,6 +31,13 @@ export function saleEvents(p: Product): SaleEvent[] {
 
 export const soldQty = (p: Product): number => saleEvents(p).reduce((sum, e) => sum + e.qty, 0)
 
+export function productImages(p: Product): string[] {
+  if (Array.isArray(p.images)) return p.images
+  return p.image ? [p.image] : []
+}
+
+export const coverImage = (p: Product): string | undefined => productImages(p)[0]
+
 export function applySale(p: Product, qty: number, at = Date.now()): Product {
   if (!isValidSellQty(qty, p.stock)) throw new Error('Enter a quantity between 1 and the current stock…')
   const stock = p.stock - qty

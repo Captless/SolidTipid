@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Product } from '../domain/types'
+import { productImages } from '../domain/inventory'
 import { parseMoney } from '../domain/money'
 import { readProductImage } from '../domain/photo'
 import { deleteProduct, saveProduct } from '../data/repository'
@@ -14,7 +15,7 @@ export function ProductForm({ open, onClose, notify, editing }: {
 }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [image, setImage] = useState<string | undefined>()
+  const [images, setImages] = useState<string[]>([])
   const [cost, setCost] = useState('')
   const [sale, setSale] = useState('')
   const [stock, setStock] = useState('1')
@@ -25,27 +26,34 @@ export function ProductForm({ open, onClose, notify, editing }: {
 
   useEffect(() => {
     if (!open) return
-    setErrors({}); setConfirmDelete(false); setImage(undefined)
+    setErrors({}); setConfirmDelete(false)
     if (editing) {
       setTitle(editing.title)
       setDescription(editing.description)
-      setImage(editing.image)
+      setImages(productImages(editing))
       setCost((editing.costPrice / 100).toFixed(2))
       setSale((editing.salePrice / 100).toFixed(2))
       setStock(String(editing.stock))
     } else {
-      setTitle(''); setDescription(''); setCost(''); setSale(''); setStock('1')
+      setTitle(''); setDescription(''); setImages([]); setCost(''); setSale(''); setStock('1')
     }
   }, [open, editing])
 
-  async function pickPhoto(file?: File) {
-    if (!file) return
+  async function pickPhotos(files: FileList | null) {
+    if (!files?.length) return
     setErrors(e => ({ ...e, photo: '' }))
     setProcessingPhoto(true)
+    const failed: string[] = []
     try {
-      setImage(await readProductImage(file))
-    } catch (err) {
-      setErrors(e => ({ ...e, photo: err instanceof Error ? err.message : 'Could not load image.' }))
+      for (const file of Array.from(files)) {
+        try {
+          const data = await readProductImage(file)
+          setImages(prev => [...prev, data])
+        } catch (err) {
+          failed.push(err instanceof Error ? err.message : 'Could not load image.')
+        }
+      }
+      if (failed.length) setErrors(e => ({ ...e, photo: failed[0] }))
     } finally {
       setProcessingPhoto(false)
     }
@@ -66,7 +74,7 @@ export function ProductForm({ open, onClose, notify, editing }: {
     setSaving(true)
     try {
       await saveProduct({
-        title, description, image,
+        title, description, images,
         costPrice: costPrice!, salePrice: salePrice!, stock: Number(stock.trim()),
       }, editing?.id)
       notify(editing ? 'Product updated…' : 'Product added…')
@@ -86,13 +94,18 @@ export function ProductForm({ open, onClose, notify, editing }: {
         <textarea id="prod-description" className="control" name="description" rows={3} value={description} onChange={e => setDescription(e.target.value)} placeholder="Condition, notes, details…" />
       </Field>
       <div className="field">
-        <label htmlFor="prod-image">Product photo</label>
-        <input id="prod-image" className="control photo-input" type="file" accept="image/*" disabled={processingPhoto} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
+        <label htmlFor="prod-image">Product photos</label>
+        <input id="prod-image" className="control photo-input" type="file" accept="image/*" multiple disabled={processingPhoto} onChange={e => { void pickPhotos(e.target.files); e.target.value = '' }} />
         {errors.photo && <p className="error" role="alert">{errors.photo}</p>}
-        {(image || processingPhoto) && <div className="photo-preview">
-          {image ? <img src={image} alt="Product preview" width={64} height={64} /> : <span className="caption">Processing photo…</span>}
-          {image && <Button variant="text" onClick={() => setImage(undefined)}>Remove photo</Button>}
+        {(images.length > 0 || processingPhoto) && <div className="photo-strip">
+          {images.map((src, i) => <div key={`${i}-${src.length}`} className="photo-thumb">
+            <img src={src} alt={`Photo ${i + 1} of ${images.length}`} width={64} height={64} />
+            {i === 0 && <span className="photo-cover-tag">Cover</span>}
+            <button type="button" className="photo-remove" onClick={() => setImages(prev => prev.filter((_, idx) => idx !== i))} aria-label={`Remove photo ${i + 1}`}>×</button>
+          </div>)}
+          {processingPhoto && <span className="caption">Processing photos…</span>}
         </div>}
+        {images.length > 1 && <p className="caption">First photo is used as the thumbnail.</p>}
       </div>
       <div className="form-grid">
         <Input id="prod-cost" label="Bought price (₱)" name="cost" inputMode="decimal" autoComplete="off" value={cost} onChange={e => setCost(e.target.value)} error={errors.cost} placeholder="0.00" />

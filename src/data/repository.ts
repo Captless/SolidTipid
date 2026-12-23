@@ -12,6 +12,7 @@ export const listProducts = async (): Promise<Product[]> =>
 export interface ProductInput {
   title: string
   description: string
+  images?: string[]
   image?: string
   costPrice: number
   salePrice: number
@@ -22,6 +23,7 @@ export async function saveProduct(input: ProductInput, id?: string) {
   if (!isValidProduct(input)) throw new Error('Enter valid product details…')
   const cleanTitle = input.title.trim()
   const cleanDescription = input.description.trim()
+  const images = input.images?.length ? input.images : input.image ? [input.image] : undefined
   const t = now()
   const existing = id ? await db.products.get(id) : undefined
   if (id && !existing) throw new Error('Product not found…')
@@ -30,7 +32,7 @@ export async function saveProduct(input: ProductInput, id?: string) {
     id: existing?.id ?? uid(),
     title: cleanTitle,
     description: cleanDescription,
-    image: input.image,
+    images,
     costPrice: input.costPrice,
     salePrice: input.salePrice,
     stock: input.stock,

@@ -18,6 +18,7 @@ export interface Product {
   title: string
   description: string
   image?: string
+  images?: string[]
   costPrice: number
   salePrice: number
   stock: number

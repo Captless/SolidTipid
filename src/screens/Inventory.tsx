@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useData } from '../data/useData'
 import { sellProduct, undoSale } from '../data/repository'
-import { filterProducts, isSold, periodProfit, productProfit, soldQty, type ProfitPeriod, type StockFilter } from '../domain/inventory'
+import { coverImage, filterProducts, isSold, periodProfit, productProfit, soldQty, type ProfitPeriod, type StockFilter } from '../domain/inventory'
 import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { syncNow } from '../sync/client'
@@ -105,13 +105,10 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
 
   return <>
     <div className="page-head"><h1>Inventory</h1><Button onClick={() => setAdding(true)}>+ Product</Button></div>
-    <section className="surface profit-strip" aria-label="Profit tracker">
-      <div className="profit-figure">
-        <p className="caption">{periodLabel} profit</p>
-        <p className={`profit-amount tabular${profit > 0 ? ' positive' : profit < 0 ? ' negative' : ''}`} aria-live="polite">{profit > 0 ? '+' : profit < 0 ? '-' : ''}{formatMoney(Math.abs(profit))}</p>
-      </div>
+    <div className="profit-row" aria-label="Profit tracker">
+      <p className="caption" aria-live="polite">{periodLabel} profit <strong className={`profit-amount tabular${profit > 0 ? ' positive' : profit < 0 ? ' negative' : ''}`}>{profit > 0 ? '+' : profit < 0 ? '-' : ''}{formatMoney(Math.abs(profit))}</strong></p>
       <Choice<ProfitPeriod> label="Profit period" value={period} options={profitOptions} onChange={changePeriod} />
-    </section>
+    </div>
     <div className="surface surface--filters">
       <div className="field search-field">
         <label htmlFor="inv-search">Search</label>
@@ -133,16 +130,17 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
           const soldOut = isSold(p)
           const itemProfit = productProfit(p)
           const soldCount = soldOut ? 0 : soldQty(p)
+          const thumb = coverImage(p)
           const poster = <>
-            {p.image
-              ? <img className="product-poster-img" src={p.image} alt="" width={320} height={240} loading="lazy" decoding="async" />
+            {thumb
+              ? <img className="product-poster-img" src={thumb} alt="" width={320} height={240} loading="lazy" decoding="async" />
               : <span className="product-poster-empty" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
               </span>}
             {soldOut && <span className="sold-badge">SOLD</span>}
           </>
           return <li key={p.id} className={`product-card${soldOut ? ' product-card--sold' : ''}`}>
-            {p.image
+            {thumb
               ? <button type="button" className="product-poster" onClick={() => setPreviewing(p)} aria-label={`Preview photo of ${p.title}`}>{poster}</button>
               : <div className="product-poster product-poster--static">{poster}</div>}
             <div className="product-card-body">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { isValidSellQty } from '../domain/inventory'
+import { coverImage, isValidSellQty } from '../domain/inventory'
 import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { sellProduct } from '../data/repository'
@@ -25,6 +25,7 @@ export function SellSheet({ product, onClose, notify }: {
   const count = Number(qty)
   const valid = isValidSellQty(count, product.stock)
   const left = valid ? product.stock - count : product.stock
+  const thumb = coverImage(product)
 
   function adjust(delta: number) {
     const next = Math.min(product!.stock, Math.max(1, (Number(qty) || 1) + delta))
@@ -56,7 +57,7 @@ export function SellSheet({ product, onClose, notify }: {
     <form className="form" onSubmit={submit} noValidate>
       <div className="sell-product">
         <div className="sell-thumb" aria-hidden="true">
-          {product.image ? <img src={product.image} alt="" width={56} height={56} /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>}
+          {thumb ? <img src={thumb} alt="" width={56} height={56} /> : <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>}
         </div>
         <div className="sell-product-info">
           <p className="sell-product-title">{product.title}</p>

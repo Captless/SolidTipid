@@ -52,8 +52,13 @@ textarea.control { min-height: 92px; resize: vertical; }
 .toast:empty { display: none; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .photo-input { padding: 8px 10px; font-size: var(--fs-caption); }
-.photo-preview { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--surface-soft); border-radius: 10px; }
-.photo-preview img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.photo-strip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 10px; background: var(--surface-soft); border-radius: 10px; }
+.photo-strip .caption { align-self: center; }
+.photo-thumb { position: relative; flex: 0 0 auto; width: 64px; height: 64px; }
+.photo-thumb img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.photo-cover-tag { position: absolute; left: 3px; bottom: 3px; padding: 1px 5px; border-radius: 4px; background: var(--accent); color: #fff; font-size: 0.6875rem; font-weight: var(--fw-bold); line-height: 1.3; }
+.photo-remove { position: absolute; right: -6px; top: -6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--text); color: var(--bg); font-size: 1rem; line-height: 1; box-shadow: 0 2px 6px rgb(50 35 25 / 0.2); }
+.photo-remove:hover { background: var(--danger); }
 .inline-new { color: var(--accent); font-size: var(--fs-caption); font-weight: var(--fw-medium); text-align: left; padding: 3px 0; align-self: start; }
 
 .sell-product { display: flex; align-items: center; gap: 12px; padding: 10px; background: var(--surface-soft); border-radius: 10px; }
@@ -76,20 +81,20 @@ textarea.control { min-height: 92px; resize: vertical; }
 .search-clear:hover { color: var(--accent); }
 .inventory-empty { display: grid; gap: 10px; justify-items: start; }
 
-.profit-strip { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; margin-bottom: 12px; }
-.profit-figure { display: grid; gap: 2px; min-width: 0; }
-.profit-amount { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: var(--fw-bold); letter-spacing: -0.02em; line-height: 1.15; }
+.profit-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; }
+.profit-amount { font-size: var(--fs-strong); font-weight: var(--fw-bold); }
 @media (max-width: 719px) {
-  .profit-strip { grid-template-columns: 1fr; gap: 12px; }
-  .profit-strip .choice { width: 100%; }
-  .profit-strip .choice button { flex: 1 1 0; padding: 9px 6px; }
+  .profit-row .choice { width: 100%; }
+  .profit-row .choice button { flex: 1 1 0; padding: 9px 6px; }
 }
-@media (max-height: 560px) {
-  .profit-strip { margin-bottom: 8px; padding: 10px 12px; }
-  .profit-amount { font-size: 1.25rem; }
-}
-.preview-frame { display: grid; place-items: center; max-height: 68dvh; background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.preview-frame { position: relative; display: grid; place-items: center; max-height: 68dvh; background: var(--surface-soft); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .preview-img { display: block; width: 100%; max-height: 68dvh; object-fit: contain; }
+.preview-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-pill); background: rgb(255 253 250 / 0.92); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); }
+.preview-nav:disabled { opacity: 0.35; cursor: not-allowed; }
+.preview-prev { left: 10px; }
+.preview-prev .chevron { transform: scaleX(-1); }
+.preview-next { right: 10px; }
+@media (pointer: fine) { .preview-nav:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); } }
 
 .inventory-meta { padding-left: 2px; }
 .product-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 12px; align-content: start; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
