@@ -11,6 +11,28 @@ import { ProductForm } from '../components/ProductForm'
 import { SellSheet } from '../components/SellSheet'
 import { Loading } from './common'
 
+type ViewMode = 'grid' | 'list'
+const VIEW_KEY = 'solidtipid.inventory-view'
+const readView = (): ViewMode => {
+  try { return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid' } catch { return 'grid' }
+}
+
+function ProductPoster({ product, onPreview }: { product: Product; onPreview: () => void }) {
+  const thumb = coverImage(product)
+  const soldOut = isSold(product)
+  const inner = <>
+    {thumb
+      ? <img className="product-poster-img" src={thumb} alt="" width={320} height={240} loading="lazy" decoding="async" />
+      : <span className="product-poster-empty" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
+      </span>}
+    {soldOut && <span className="sold-badge">SOLD</span>}
+  </>
+  return thumb
+    ? <button type="button" className="product-poster" onClick={onPreview} aria-label={`Preview photo of ${product.title}`}>{inner}</button>
+    : <div className="product-poster product-poster--static">{inner}</div>
+}
+
 const params = () => new URLSearchParams(location.search)
 const readFilter = (): StockFilter => params().get('status') === 'sold' ? 'sold' : 'all'
 const readPeriod = (): ProfitPeriod => {
@@ -29,6 +51,7 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<StockFilter>(readFilter)
   const [period, setPeriod] = useState<ProfitPeriod>(readPeriod)
+  const [view, setView] = useState<ViewMode>(readView)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [previewing, setPreviewing] = useState<Product | null>(null)
@@ -62,6 +85,11 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   function changePeriod(value: ProfitPeriod) {
     setPeriod(value)
     sync({ profit: value === 'all' ? '' : value })
+  }
+
+  function changeView(value: ViewMode) {
+    setView(value)
+    try { localStorage.setItem(VIEW_KEY, value) } catch { /* storage unavailable */ }
   }
 
   async function handleSale(product: Product) {
@@ -121,39 +149,56 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
       <p className="caption inventory-meta" aria-live="polite">{products.length} product{products.length === 1 ? '' : 's'} · {sold} sold</p>
     </div>
     <section className="list-section">
-      <div className="list-heading"><h2>Products · {visible.length}</h2></div>
-      {visible.length > 0 ? <ul className="product-grid">
+      <div className="list-heading">
+        <h2>Products · {visible.length}</h2>
+        <Choice<ViewMode> label="Product view" value={view} options={[
+          { value: 'grid', label: 'Grid' },
+          { value: 'list', label: 'List' },
+        ]} onChange={changeView} />
+      </div>
+      {visible.length > 0 ? <ul className={view === 'grid' ? 'product-grid' : 'product-list'}>
         {visible.map(p => {
           const soldOut = isSold(p)
           const itemProfit = productProfit(p)
           const soldCount = soldOut ? 0 : soldQty(p)
-          const thumb = coverImage(p)
-          const poster = <>
-            {thumb
-              ? <img className="product-poster-img" src={thumb} alt="" width={320} height={240} loading="lazy" decoding="async" />
-              : <span className="product-poster-empty" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
-              </span>}
-            {soldOut && <span className="sold-badge">SOLD</span>}
-          </>
+          const profitClass = `tabular ${itemProfit >= 0 ? 'positive' : 'negative'}`
+          const profitText = `${itemProfit >= 0 ? '+' : '-'}${formatMoney(Math.abs(itemProfit))}`
+          const sellButton = <Button className="btn--sell" variant={soldOut ? 'text' : 'primary'} onClick={() => void handleSale(p)} disabled={busyId === p.id}>{soldOut ? 'Undo sale' : 'SOLD'}</Button>
+          if (view === 'list') return <li key={p.id} className={`product-row${soldOut ? ' product-row--sold' : ''}`}>
+            <ProductPoster product={p} onPreview={() => setPreviewing(p)} />
+            <div className="product-row-main">
+              <h3 className="product-name"><button type="button" className="product-name-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>{p.title}</button></h3>
+              <p className="caption product-desc">{p.description || 'No description'}</p>
+              <div className="product-badges product-badges--start">
+                {soldCount > 0 && <span className="sold-count-pill">Sold {soldCount}</span>}
+                <span className="stock-pill">Stock {p.stock}</span>
+              </div>
+            </div>
+            <div className="product-row-side">
+              <div className="product-row-prices">
+                <span className="caption product-row-bought">Bought <strong className="tabular">{formatMoney(p.costPrice)}</strong></span>
+                <span className="caption">Sale <strong className="tabular">{formatMoney(p.salePrice)}</strong></span>
+                <span className="caption">Profit <strong className={profitClass}>{profitText}</strong></span>
+              </div>
+              {sellButton}
+            </div>
+          </li>
           return <li key={p.id} className={`product-card${soldOut ? ' product-card--sold' : ''}`}>
-            {thumb
-              ? <button type="button" className="product-poster" onClick={() => setPreviewing(p)} aria-label={`Preview photo of ${p.title}`}>{poster}</button>
-              : <div className="product-poster product-poster--static">{poster}</div>}
+            <ProductPoster product={p} onPreview={() => setPreviewing(p)} />
             <div className="product-card-body">
               <h3 className="product-name"><button type="button" className="product-name-btn" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>{p.title}</button></h3>
               <p className="caption product-desc">{p.description || 'No description'}</p>
               <div className="product-lines">
                 <div className="product-line"><span>Bought</span><strong className="tabular">{formatMoney(p.costPrice)}</strong></div>
                 <div className="product-line"><span>Sale</span><strong className="tabular">{formatMoney(p.salePrice)}</strong></div>
-                <div className="product-line"><span>Profit</span><strong className={`tabular ${itemProfit >= 0 ? 'positive' : 'negative'}`}>{itemProfit >= 0 ? '+' : '-'}{formatMoney(Math.abs(itemProfit))}</strong></div>
+                <div className="product-line"><span>Profit</span><strong className={profitClass}>{profitText}</strong></div>
               </div>
               <div className="product-card-foot">
                 <div className="product-badges">
                   {soldCount > 0 && <span className="sold-count-pill">Sold {soldCount}</span>}
                   <span className="stock-pill">Stock {p.stock}</span>
                 </div>
-                <Button className="btn--sell" variant={soldOut ? 'text' : 'primary'} onClick={() => void handleSale(p)} disabled={busyId === p.id}>{soldOut ? 'Undo sale' : 'SOLD'}</Button>
+                {sellButton}
               </div>
             </div>
           </li>
