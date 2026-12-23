@@ -1,40 +1,75 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useData } from '../data/useData'
-import { setProductSold } from '../data/repository'
+import { sellProduct, undoSale } from '../data/repository'
 import { filterProducts, isSold, productProfit, type StockFilter } from '../domain/inventory'
 import { formatMoney } from '../domain/money'
 import type { Product } from '../domain/types'
 import { syncNow } from '../sync/client'
-import { Button, Choice, Input } from '../components/ui'
+import { Button, Choice } from '../components/ui'
 import { ProductForm } from '../components/ProductForm'
+import { SellSheet } from '../components/SellSheet'
 import { Loading } from './common'
 
-const read = (k: string) => new URLSearchParams(location.search).get(k) ?? ''
+const params = () => new URLSearchParams(location.search)
+const read = (k: string) => params().get(k) ?? ''
+const readFilter = (): StockFilter => {
+  const value = params().get('status')
+  return value === 'sold' || value === 'in-stock' ? value : 'all'
+}
 
 export function Inventory({ notify }: { notify: (m: string) => void }) {
   const data = useData()
   const [query, setQuery] = useState(read('q'))
-  const [filter, setFilter] = useState<StockFilter>('all')
+  const [filter, setFilter] = useState<StockFilter>(readFilter)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
+  const [selling, setSelling] = useState<Product | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   function sync(patch: Record<string, string>) {
-    const p = new URLSearchParams(location.search)
+    const p = params()
     Object.entries(patch).forEach(([k, v]) => v ? p.set(k, v) : p.delete(k))
     history.replaceState(null, '', `?${p.toString()}${location.hash}`)
   }
 
-  async function toggleSold(product: Product) {
-    const next = !isSold(product)
+  useEffect(() => {
+    const onPop = () => { setQuery(read('q')); setFilter(readFilter()) }
+    addEventListener('popstate', onPop)
+    return () => removeEventListener('popstate', onPop)
+  }, [])
+
+  function changeQuery(value: string) {
+    setQuery(value)
+    sync({ q: value })
+  }
+
+  function changeFilter(value: StockFilter) {
+    setFilter(value)
+    sync({ status: value === 'all' ? '' : value })
+  }
+
+  async function handleSale(product: Product) {
     if (busyId) return
-    setBusyId(product.id)
-    try {
-      await setProductSold(product.id, next)
-      notify(next ? 'Marked as sold…' : 'Marked as available…')
-      void syncNow()
-    } finally {
-      setBusyId(null)
+    if (isSold(product)) {
+      setBusyId(product.id)
+      try {
+        await undoSale(product.id)
+        notify('Sale undone…')
+        void syncNow()
+      } finally {
+        setBusyId(null)
+      }
+    } else if (product.stock > 1) {
+      setSelling(product)
+    } else {
+      setBusyId(product.id)
+      try {
+        await sellProduct(product.id, 1)
+        notify('Product sold…')
+        void syncNow()
+      } finally {
+        setBusyId(null)
+      }
     }
   }
 
@@ -43,20 +78,27 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
   const visible = filterProducts(products, query, filter)
   const inStock = products.filter(p => !isSold(p)).length
   const sold = products.length - inStock
+  const hasFilters = !!query.trim() || filter !== 'all'
   const empty = products.length === 0
     ? 'No products yet. Add one with + Product.'
-    : query || filter !== 'all' ? 'No matching products.' : 'No products yet.'
+    : hasFilters ? 'No matching products.' : 'No products yet.'
 
   return <>
     <div className="page-head"><h1>Inventory</h1><Button onClick={() => setAdding(true)}>+ Product</Button></div>
     <div className="surface surface--filters">
-      <Input label="Search" name="q" autoComplete="off" value={query} onChange={e => { setQuery(e.target.value); sync({ q: e.target.value }) }} placeholder="Search titles…" />
+      <div className="field search-field">
+        <label htmlFor="inv-search">Search</label>
+        <div className="search-wrap">
+          <input id="inv-search" name="q" className="control" autoComplete="off" value={query} onChange={e => changeQuery(e.target.value)} placeholder="Search titles…" />
+          {query && <button type="button" className="search-clear" onClick={() => changeQuery('')} aria-label="Clear search">×</button>}
+        </div>
+      </div>
       <Choice<StockFilter> label="Stock filter" value={filter} options={[
         { value: 'all', label: 'All' },
         { value: 'in-stock', label: 'In stock' },
         { value: 'sold', label: 'Sold' },
-      ]} onChange={setFilter} />
-      <p className="caption inventory-meta">{products.length} products · {inStock} in stock · {sold} sold</p>
+      ]} onChange={changeFilter} />
+      <p className="caption inventory-meta" aria-live="polite">{products.length} product{products.length === 1 ? '' : 's'} · {inStock} in stock · {sold} sold</p>
     </div>
     <section className="list-section">
       <div className="list-heading"><h2>Products · {visible.length}</h2></div>
@@ -67,14 +109,14 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
           return <li key={p.id} className={`product-card${soldOut ? ' product-card--sold' : ''}`}>
             <button type="button" className="product-poster" onClick={() => setEditing(p)} aria-label={`Edit ${p.title}`}>
               {p.image
-                ? <img className="product-poster-img" src={p.image} alt="" />
+                ? <img className="product-poster-img" src={p.image} alt="" width={320} height={240} loading="lazy" decoding="async" />
                 : <span className="product-poster-empty" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><polyline points="21 16 15 10 5 19"/></svg>
                 </span>}
               {soldOut && <span className="sold-badge">SOLD</span>}
             </button>
             <div className="product-card-body">
-              <button type="button" className="product-name" onClick={() => setEditing(p)}>{p.title}</button>
+              <h3 className="product-name">{p.title}</h3>
               <p className="caption product-desc">{p.description || 'No description'}</p>
               <div className="product-lines">
                 <div className="product-line"><span>Bought</span><strong className="tabular">{formatMoney(p.costPrice)}</strong></div>
@@ -83,13 +125,17 @@ export function Inventory({ notify }: { notify: (m: string) => void }) {
               </div>
               <div className="product-card-foot">
                 <span className="stock-pill">Stock {p.stock}</span>
-                <Button className="btn--sell" variant={soldOut ? 'text' : 'primary'} onClick={() => void toggleSold(p)} disabled={busyId === p.id}>{soldOut ? 'Undo sold' : 'SOLD'}</Button>
+                <Button className="btn--sell" variant={soldOut ? 'text' : 'primary'} onClick={() => void handleSale(p)} disabled={busyId === p.id}>{soldOut ? 'Undo sale' : 'SOLD'}</Button>
               </div>
             </div>
           </li>
         })}
-      </ul> : <p className="empty">{empty}</p>}
+      </ul> : <div className="inventory-empty">
+        <p className="empty">{empty}</p>
+        {hasFilters && <Button variant="text" onClick={() => { changeQuery(''); changeFilter('all') }}>Clear filters</Button>}
+      </div>}
     </section>
     <ProductForm key={editing?.id ?? 'new'} open={adding || !!editing} onClose={() => { setAdding(false); setEditing(null) }} notify={notify} editing={editing ?? undefined} />
+    <SellSheet product={selling} onClose={() => setSelling(null)} notify={notify} />
   </>
 }

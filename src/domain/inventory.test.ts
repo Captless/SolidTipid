@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Product } from './types'
-import { filterProducts, isSold, isValidProduct, productProfit } from './inventory'
+import { applySale, applyUndoSale, filterProducts, isSold, isValidProduct, isValidSellQty, productProfit } from './inventory'
 
 const product = (id: string, patch: Partial<Product> = {}): Product => ({
   id, title: id, description: '', costPrice: 10000, salePrice: 15000,
@@ -24,6 +24,32 @@ describe('inventory', () => {
     expect(isSold(product('p', { soldAt: 5 }))).toBe(true)
     expect(productProfit(product('p'))).toBe(5000)
     expect(productProfit(product('p', { salePrice: 7000 }))).toBe(-3000)
+  })
+
+  it('validates sale quantities and decrements stock, marking sold only at zero', () => {
+    expect(isValidSellQty(0, 3)).toBe(false)
+    expect(isValidSellQty(4, 3)).toBe(false)
+    expect(isValidSellQty(1.5, 3)).toBe(false)
+    expect(isValidSellQty(2, 3)).toBe(true)
+    const partial = applySale(product('p', { stock: 3 }), 2, 10)
+    expect(partial.stock).toBe(1)
+    expect(isSold(partial)).toBe(false)
+    expect(partial.lastSaleQty).toBe(2)
+    const final = applySale(partial, 1, 20)
+    expect(final.stock).toBe(0)
+    expect(isSold(final)).toBe(true)
+    expect(final.soldAt).toBe(20)
+    expect(() => applySale(final, 1, 30)).toThrow()
+  })
+
+  it('undoes last sale and restores stock', () => {
+    const sold = applySale(product('p', { stock: 5 }), 2, 10)
+    const undone = applyUndoSale(sold, 20)
+    expect(undone.stock).toBe(5)
+    expect(isSold(undone)).toBe(false)
+    expect(undone.lastSaleQty).toBeUndefined()
+    const legacy = product('legacy', { stock: 0, soldAt: 5 })
+    expect(applyUndoSale(legacy, 20).stock).toBe(1)
   })
 
   it('filters by title or description and stock status', () => {

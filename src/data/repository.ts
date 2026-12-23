@@ -1,6 +1,6 @@
 import { db, uid } from './db'
 import type { Product, SyncConfig, SyncSnapshot } from '../domain/types'
-import { isValidProduct } from '../domain/inventory'
+import { applySale, applyUndoSale, isSold, isValidProduct } from '../domain/inventory'
 
 const now = () => Date.now()
 
@@ -25,6 +25,7 @@ export async function saveProduct(input: ProductInput, id?: string) {
   const t = now()
   const existing = id ? await db.products.get(id) : undefined
   if (id && !existing) throw new Error('Product not found…')
+  const restocked = !!existing && existing.stock === 0 && input.stock > 0
   const product: Product = {
     id: existing?.id ?? uid(),
     title: cleanTitle,
@@ -33,7 +34,9 @@ export async function saveProduct(input: ProductInput, id?: string) {
     costPrice: input.costPrice,
     salePrice: input.salePrice,
     stock: input.stock,
-    soldAt: existing ? existing.soldAt : (input.stock === 0 ? t : undefined),
+    soldAt: restocked ? undefined : existing ? existing.soldAt : (input.stock === 0 ? t : undefined),
+    lastSaleQty: restocked ? undefined : existing?.lastSaleQty,
+    lastSaleAt: restocked ? undefined : existing?.lastSaleAt,
     createdAt: existing?.createdAt ?? t,
     updatedAt: t,
   }
@@ -41,11 +44,16 @@ export async function saveProduct(input: ProductInput, id?: string) {
   return product
 }
 
-export async function setProductSold(id: string, sold: boolean) {
+export async function sellProduct(id: string, qty: number) {
   const product = await db.products.get(id)
   if (!product || product.deletedAt) return
-  const t = now()
-  await db.products.update(id, { soldAt: sold ? t : undefined, updatedAt: t })
+  await db.products.put(applySale(product, qty))
+}
+
+export async function undoSale(id: string) {
+  const product = await db.products.get(id)
+  if (!product || product.deletedAt || !isSold(product)) return
+  await db.products.put(applyUndoSale(product))
 }
 
 export async function deleteProduct(id: string) {

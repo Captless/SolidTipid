@@ -93,7 +93,10 @@ export default function App() {
     <a className="skip-link" href="#main">Skip to content</a>
     <main id="main" className="app" tabIndex={-1}>
       <header className="app-bar">
-        <h1 className="app-brand">SolidTipid</h1>
+        <span className="app-brand" translate="no">SolidTipid</span>
+        <nav className="nav" aria-label="Primary">
+          {tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}
+        </nav>
         <div className="sync-control">
           <Button variant="text" onClick={resync} disabled={syncing} aria-label={syncing ? 'Syncing…' : 'Resync'} aria-busy={syncing}><Refresh spinning={syncing} /></Button>
           <span className="sync-status" aria-live="polite">{syncing ? 'syncing…' : data?.sync ? (data.sync.lastSyncAt ? 'synced' : 'not synced') : 'sync off'}</span>
@@ -102,9 +105,6 @@ export default function App() {
       {tab === 'inventory' && <Inventory notify={notify} />}
       {tab === 'settings' && <Settings onSync={() => openPanel('sync')} onBackup={() => openPanel('backup')} onClear={() => openPanel('clear')} />}
     </main>
-    <nav className="nav" aria-label="Primary">
-      {tabs.map(t => <a key={t.value} href={`#${t.value}`} aria-current={tab === t.value ? 'page' : undefined}>{t.label}</a>)}
-    </nav>
     <Toast message={toast} />
     <SyncSheet open={panel === 'sync'} onClose={closeAll} notify={notify} syncing={syncing} />
     <Sheet open={panel === 'backup'} onClose={closeAll} title="Backup & restore">

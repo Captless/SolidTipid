@@ -90,7 +90,7 @@ export function ProductForm({ open, onClose, notify, editing }: {
         <input id="prod-image" className="control photo-input" type="file" accept="image/*" disabled={processingPhoto} onChange={e => { void pickPhoto(e.target.files?.[0]); e.target.value = '' }} />
         {errors.photo && <p className="error" role="alert">{errors.photo}</p>}
         {(image || processingPhoto) && <div className="photo-preview">
-          {image ? <img src={image} alt="Product preview" /> : <span className="caption">Processing photo…</span>}
+          {image ? <img src={image} alt="Product preview" width={64} height={64} /> : <span className="caption">Processing photo…</span>}
           {image && <Button variant="text" onClick={() => setImage(undefined)}>Remove photo</Button>}
         </div>}
       </div>

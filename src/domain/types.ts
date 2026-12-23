@@ -15,6 +15,8 @@ export interface Product {
   salePrice: number
   stock: number
   soldAt?: Timestamp
+  lastSaleQty?: number
+  lastSaleAt?: Timestamp
   createdAt: Timestamp
   updatedAt: Timestamp
   deletedAt?: Timestamp
