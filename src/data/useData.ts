@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listProducts, getSyncConfig } from './repository'
+import { listCategories, listPurchaseDetails, listRecords, getSyncConfig } from './repository'
 
 export function useData() {
   return useLiveQuery(async () => ({
-    products: await listProducts(),
+    categories: await listCategories(),
+    records: await listRecords(),
+    purchaseDetails: await listPurchaseDetails(),
     sync: await getSyncConfig(),
   }), [], null)
 }

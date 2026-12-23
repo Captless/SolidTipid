@@ -87,7 +87,7 @@ export function SyncSheet({ open, onClose, notify, syncing }: { open: boolean; o
             </div>
           </div>
           <div className="settings-block">
-            <p className="caption">Stops syncing this device. Local products stay.</p>
+            <p className="caption">Stops syncing this device. Local expenses stay.</p>
             <div className="settings-actions"><Button variant="text" onClick={doDisconnect}>{confirm ? 'Confirm disconnect' : 'Disconnect'}</Button></div>
           </div>
         </>
